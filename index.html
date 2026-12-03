@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bake My Day · Dulces navideños hechos en casa en Córdoba</title>
+  <meta name="description" content="Pan dulce, budines, alfajores, bombones y cajas navideñas caseras en Córdoba Capital. Armá tu pedido y mandalo por WhatsApp.">
+  <meta name="theme-color" content="#890F07">
+
+  <!-- Open Graph / redes -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:site_name" content="Bake My Day">
+  <meta property="og:title" content="Bake My Day · Dulces navideños hechos en casa">
+  <meta property="og:description" content="Pan dulce, budines, alfajores y cajas navideñas caseras en Córdoba. Armá tu pedido y mandalo por WhatsApp.">
+  <meta property="og:url" content="https://franrivelli.github.io/bakemyday/">
+  <meta property="og:image" content="https://franrivelli.github.io/bakemyday/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de Bake My Day, dulces navideños">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Favicon (generado a partir del logo) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+
+  <!-- Tipografías -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Poppins:wght@400;500;600&display=swap">
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#productos">Saltar al catálogo</a>
+
+  <!-- Íconos reutilizables -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <path id="leaf" d="M2 10Q6 4 9 5Q11 1 15 3Q19 0 22 3Q27 2 29 6Q34 7 38 10Q34 13 29 14Q27 18 22 17Q19 20 15 17Q11 19 9 15Q6 16 2 10Z"/>
+    </defs>
+    <symbol id="holly" viewBox="0 0 84 44">
+      <g fill="#2F5D3A">
+        <use href="#leaf" transform="translate(42 28) rotate(-20) translate(-2 -10)"/>
+        <use href="#leaf" transform="translate(42 28) rotate(200) translate(-2 -10)"/>
+      </g>
+      <g fill="#890F07">
+        <circle cx="37" cy="30" r="4.2"/><circle cx="47" cy="30" r="4.2"/><circle cx="42" cy="23.5" r="4.2"/>
+      </g>
+    </symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.5 8h13l-1 12.5h-11L5.5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z"/><path d="M9.2 8.2c0 3.5 2.9 6.4 6.4 6.4l1-1.6-2.1-1-.9.8c-1-.4-2-1.4-2.4-2.4l.8-.9-1-2.1-1.8.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6.5h11v10H3zM14 10h4.2l2.8 3v3.5h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s7-6 7-11.5a7 7 0 0 0-14 0c0 5.500 7 11.500 7 11.500z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6.500" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 12h.01M17.500 12h.01"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9.500 12 4l9 5.500M5.500 10v7.500M9.800 10v7.500M14.200 10v7.500M18.500 10v7.500M3 20h18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.200 2"/></symbol>
+    <symbol id="i-insta" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.700"/><circle cx="17" cy="7" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10 11v6M14 11v6"/></symbol>
+  </svg>
+
+  <!-- Aviso de pedidos cerrados (lo muestra app.js si pasó la fecha límite) -->
+  <div id="aviso-cierre" class="aviso-cierre" role="status" hidden></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#inicio" aria-label="Bake My Day, ir al inicio">
+        <img src="img/logo-sm.png" width="48" height="48" alt="" class="brand-logo">
+        <span class="brand-name">Bake My Day</span>
+      </a>
+      <button type="button" class="btn-pedido" id="btn-carrito" aria-haspopup="dialog" aria-controls="carrito" aria-label="Abrir mi pedido, 0 productos">
+        <svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg>
+        <span class="btn-pedido-texto">Mi pedido</span>
+        <span class="badge" id="carrito-cantidad">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <svg class="holly hero-holly" aria-hidden="true"><use href="#holly"/></svg>
+        <p class="hero-kicker">Bake My Day</p>
+        <h1>Dulces navideños hechos en casa</h1>
+        <p class="hero-sub">Pan dulce, budines, alfajores y cajas para regalar, horneados con cariño en Córdoba. Elegí, armá tu pedido y mandanoslo por WhatsApp.</p>
+        <a class="btn btn-primary" href="#productos">Ver productos</a>
+        <img class="hero-logo" src="img/logo.png" width="220" height="220" alt="Sello de Bake My Day: pan dulce glaseado con acebo y cinta que dice Dulces navideños">
+      </div>
+    </section>
+
+    <!-- CATÁLOGO -->
+    <section class="section" id="productos" aria-labelledby="t-productos">
+      <div class="container">
+        <h2 id="t-productos" class="section-title">Nuestros productos</h2>
+        <p class="section-sub">Todo se elabora por pedido. Elegí la cantidad, tocá <strong>Agregar</strong> y después revisá tu pedido.</p>
+        <div class="filtros" id="filtros" role="group" aria-label="Filtrar por categoría"></div>
+        <div id="catalogo" class="catalogo"></div>
+      </div>
+    </section>
+
+    <!-- CÓMO PEDIR -->
+    <section class="section section-alt" id="como-pedir" aria-labelledby="t-como">
+      <div class="container">
+        <h2 id="t-como" class="section-title">¿Cómo pedir?</h2>
+        <ol class="pasos">
+          <li class="paso">
+            <span class="paso-icono"><svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg></span>
+            <h3><span class="paso-num">1</span> Elegí</h3>
+            <p>Sumá tus dulces favoritos al pedido y completá tus datos.</p>
+          </li>
+          <li class="paso">
+            <span class="paso-icono"><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg></span>
+            <h3><span class="paso-num">2</span> Mandanos el pedido por WhatsApp</h3>
+            <p>Te llega todo armado: lo revisamos y te confirmamos por ahí.</p>
+          </li>
+          <li class="paso">
+            <span class="paso-icono"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>
+            <h3><span class="paso-num">3</span> Retirá o recibilo</h3>
+            <p>Retirá en <span data-cfg="retiro.barrio"></span> o recibilo por Uber/Rappi.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ENTREGAS Y PAGOS -->
+    <section class="section" id="entregas" aria-labelledby="t-entregas">
+      <div class="container">
+        <h2 id="t-entregas" class="section-title">Entregas y pagos</h2>
+        <div class="tarjetas">
+          <article class="tarjeta">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-pin"/></svg>
+            <h3>Retiro</h3>
+            <p>En <span data-cfg="retiro.zona"></span>, de <span data-cfg="retiro.horarios"></span>. La dirección exacta te la pasamos por WhatsApp al confirmar el pedido.</p>
+          </article>
+          <article class="tarjeta">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-truck"/></svg>
+            <h3>Envío</h3>
+            <p>Lo hacemos con Uber o Rappi. El costo depende de la distancia: lo coordinamos por WhatsApp y se suma al total del pedido.</p>
+          </article>
+          <article class="tarjeta">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bank"/></svg>
+            <h3>Pagá por transferencia</h3>
+            <p>Te pasamos el alias por WhatsApp al confirmar. Si hay envío, transferís el total con el envío incluido.</p>
+          </article>
+          <article class="tarjeta">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-cash"/></svg>
+            <h3>O en efectivo</h3>
+            <p>Pagás al retirar. Si pediste envío, lo coordinamos por WhatsApp.</p>
+          </article>
+          <article class="tarjeta">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-clock"/></svg>
+            <h3>Pedí con anticipación</h3>
+            <p>Tomamos pedidos con al menos <span data-cfg="horasAnticipacion"></span> h de anticipación, hasta el <span data-cfg="fechaLimitePedidos" data-fmt="fecha"></span>.</p>
+          </article>
+          <article class="tarjeta" id="tarjeta-minimo" hidden>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bag"/></svg>
+            <h3>Pedido mínimo</h3>
+            <p>El pedido mínimo es de <span data-cfg="pedidoMinimo" data-fmt="precio"></span>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREGUNTAS FRECUENTES -->
+    <section class="section section-alt" id="faq" aria-labelledby="t-faq">
+      <div class="container container-narrow">
+        <h2 id="t-faq" class="section-title">Preguntas frecuentes</h2>
+        <div class="faq">
+          <details>
+            <summary>¿Con cuánta anticipación tengo que pedir y hasta cuándo?</summary>
+            <p>Los pedidos se toman con al menos <span data-cfg="horasAnticipacion"></span> h de anticipación, y la fecha límite para pedir es el <span data-cfg="fechaLimitePedidos" data-fmt="fecha"></span>.</p>
+          </details>
+          <details>
+            <summary>¿Cuánto cuesta el envío?</summary>
+            <p>Depende de la distancia: lo hacemos con Uber o Rappi, te pasamos el costo por WhatsApp y se suma al total de tu pedido. Si preferís, podés retirar en <span data-cfg="retiro.zona"></span> sin costo.</p>
+          </details>
+          <details>
+            <summary>¿Cuánto duran los productos y cómo los conservo?</summary>
+            <p>Son productos caseros, así que lo mejor es disfrutarlos dentro de los primeros días. Guardalos bien tapados, en un lugar fresco y seco, y si el calor aprieta, en la heladera. ¿Dudas con algún producto? Escribinos por WhatsApp y te contamos.</p>
+          </details>
+          <details>
+            <summary>¿Hacen pedidos grandes o para empresas?</summary>
+            <p>¡Sí! Escribinos por WhatsApp con la cantidad y la fecha que necesitás, y vemos cómo hacerlo posible. Cuanto antes nos avises, mejor.</p>
+          </details>
+          <details>
+            <summary>¿Tienen información de alérgenos?</summary>
+            <p><strong>Todos nuestros productos contienen gluten, huevo y leche, y varios tienen frutos secos.</strong> Se elaboran en una cocina donde se usan frutos secos, por lo que no podemos garantizar la ausencia de trazas. Si tenés alguna alergia, consultanos antes de pedir.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <svg class="holly footer-holly" aria-hidden="true"><use href="#holly"/></svg>
+      <p class="footer-brand">Bake My Day</p>
+      <div class="footer-links">
+        <a class="btn btn-ghost" id="link-instagram" href="#" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-insta"/></svg>
+          <span data-cfg="instagramUsuario"></span>
+        </a>
+        <a class="btn btn-whatsapp" id="link-whatsapp-footer" href="#" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+          Escribinos por WhatsApp
+        </a>
+      </div>
+      <p class="footer-copy">Hecho en casa en Córdoba · <span data-cfg="anio"></span></p>
+    </div>
+  </footer>
+
+  <!-- Botón flotante de WhatsApp -->
+  <a class="fab-whatsapp" id="fab-whatsapp" href="#" target="_blank" rel="noopener" aria-label="Consultanos por WhatsApp">
+    <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+  </a>
+
+  <!-- CARRITO (drawer) -->
+  <div class="overlay" id="overlay" hidden></div>
+  <aside class="drawer" id="carrito" role="dialog" aria-modal="true" aria-labelledby="carrito-titulo" aria-hidden="true" tabindex="-1">
+    <div class="drawer-head">
+      <h2 id="carrito-titulo">Mi pedido</h2>
+      <button type="button" class="icon-btn" id="btn-cerrar" aria-label="Cerrar mi pedido">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <p class="carrito-vacio" id="carrito-vacio">Todavía no agregaste nada. ¡Mirá el catálogo y elegí tus dulces! 🎄</p>
+      <ul class="carrito-items" id="carrito-items"></ul>
+      <p class="subtotal" id="subtotal-fila" hidden>Subtotal <strong id="subtotal">$0</strong></p>
+
+      <form id="form-pedido" novalidate>
+        <h3 class="form-titulo">Tus datos</h3>
+
+        <div class="campo">
+          <label for="nombre">Nombre y apellido <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="nombre" name="nombre" autocomplete="name" required aria-describedby="err-nombre">
+          <p class="error" id="err-nombre" role="alert"></p>
+        </div>
+
+        <div class="campo">
+          <label for="telefono">Teléfono <span class="req" aria-hidden="true">*</span></label>
+          <input type="tel" id="telefono" name="telefono" autocomplete="tel" inputmode="tel" required aria-describedby="err-telefono">
+          <p class="error" id="err-telefono" role="alert"></p>
+        </div>
+
+        <fieldset class="campo" aria-describedby="err-entrega">
+          <legend>Entrega <span class="req" aria-hidden="true">*</span></legend>
+          <label class="opcion"><input type="radio" name="entrega" value="retiro"> <span>Retiro en <span data-cfg="retiro.barrio"></span></span></label>
+          <label class="opcion"><input type="radio" name="entrega" value="envio"> <span>Envío por Uber/Rappi</span></label>
+          <p class="error" id="err-entrega" role="alert"></p>
+        </fieldset>
+
+        <div id="campos-envio" hidden>
+          <div class="campo">
+            <label for="direccion">Dirección <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="direccion" name="direccion" autocomplete="street-address" aria-describedby="err-direccion">
+            <p class="error" id="err-direccion" role="alert"></p>
+          </div>
+          <div class="campo">
+            <label for="barrio">Barrio <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="barrio" name="barrio" aria-describedby="err-barrio">
+            <p class="error" id="err-barrio" role="alert"></p>
+          </div>
+          <p class="nota nota-envio">Envío: a coordinar, se suma al total.</p>
+        </div>
+
+        <div class="campo">
+          <label for="fecha">¿Para qué día lo querés? <span class="req" aria-hidden="true">*</span></label>
+          <input type="date" id="fecha" name="fecha" required aria-describedby="ayuda-fecha err-fecha">
+          <p class="ayuda" id="ayuda-fecha"></p>
+          <p class="error" id="err-fecha" role="alert"></p>
+        </div>
+
+        <div class="campo">
+          <label for="franja">Franja horaria preferida <span class="req" aria-hidden="true">*</span></label>
+          <select id="franja" name="franja" required aria-describedby="err-franja"></select>
+          <p class="error" id="err-franja" role="alert"></p>
+        </div>
+
+        <fieldset class="campo" aria-describedby="err-pago">
+          <legend>Medio de pago <span class="req" aria-hidden="true">*</span></legend>
+          <label class="opcion"><input type="radio" name="pago" value="Transferencia"> <span>Transferencia</span></label>
+          <label class="opcion"><input type="radio" name="pago" value="Efectivo"> <span>Efectivo</span></label>
+          <p class="nota" id="nota-pago" hidden>Te pasamos el alias por WhatsApp al confirmar (si hay envío, se suma al total).</p>
+          <p class="error" id="err-pago" role="alert"></p>
+        </fieldset>
+
+        <div class="campo">
+          <label for="notas">Notas <span class="opcional">(opcional)</span></label>
+          <textarea id="notas" name="notas" rows="3" placeholder="Alergias, dedicatoria, aclaraciones…"></textarea>
+        </div>
+
+        <p class="error error-general" id="err-general" role="alert"></p>
+      </form>
+    </div>
+
+    <div class="drawer-foot">
+      <div class="total-fila">
+        <span>Total de productos</span>
+        <strong id="total">$0</strong>
+      </div>
+      <p class="total-envio" id="total-envio" hidden>+ envío a coordinar</p>
+      <button type="submit" form="form-pedido" class="btn btn-whatsapp btn-block" id="btn-enviar">
+        <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+        Enviar pedido por WhatsApp
+      </button>
+    </div>
+  </aside>
+
+  <noscript><p class="noscript">Para armar tu pedido necesitás activar JavaScript. Mientras tanto, escribinos por WhatsApp o Instagram @bakemyday.cba.</p></noscript>
+
+  <script src="js/config.js"></script>
+  <script src="js/productos.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
