@@ -83,8 +83,19 @@
   }
 
   /* ------------------------------ Datos de config en el HTML ------------------------------ */
+  // ¿Es un celular/tablet? (táctil o con "Mobile" en el navegador)
+  function esCelular() {
+    var tactil = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    return tactil || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  }
+
+  // En celulares usa wa.me (abre la app de WhatsApp). En computadoras usa WhatsApp Web:
+  // la app de WhatsApp de Windows rompe los emojis de los mensajes precargados (se ven como "�").
   function enlaceWhatsApp(texto) {
-    return "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(texto);
+    var q = "text=" + encodeURIComponent(texto);
+    return esCelular()
+      ? "https://wa.me/" + CONFIG.whatsapp + "?" + q
+      : "https://web.whatsapp.com/send?phone=" + CONFIG.whatsapp + "&" + q;
   }
 
   function aplicarConfig() {
@@ -527,21 +538,26 @@
 
   function armarMensaje(d) {
     var out = [];
-    out.push("¡Hola " + CONFIG.nombre + "! 🎄 Quiero hacer este pedido:");
+    // *texto* = negrita y _texto_ = cursiva en WhatsApp.
+    out.push("¡Hola *" + CONFIG.nombre + "*! 🎄");
+    out.push("Quiero hacer este pedido:");
     out.push("");
+    out.push("🍞 *Mi pedido*");
     lineas().forEach(function (l) {
       out.push("• " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + ") — " + precio(l.subtotal));
     });
     out.push("");
-    out.push("Total productos: " + precio(totalProductos()) + (d.entrega === "envio" ? " (+ envío a coordinar)" : ""));
+    out.push("*Total productos:* " + precio(totalProductos()) + (d.entrega === "envio" ? " _(+ envío a coordinar)_" : ""));
     out.push("");
-    out.push("Nombre: " + d.nombre);
-    out.push("Tel: " + d.telefono);
-    out.push("Entrega: " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
-    out.push("Fecha: " + fechaCorta(d.fecha));
-    out.push("Horario: " + d.franja);
-    out.push("Pago: " + d.pago);
-    if (d.notas) out.push("Notas: " + d.notas);
+    out.push("*Nombre:* " + d.nombre);
+    out.push("*Teléfono:* " + d.telefono);
+    out.push("📍 *Entrega:* " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
+    out.push("📅 *Fecha:* " + fechaCorta(d.fecha));
+    out.push("*Horario:* " + d.franja);
+    out.push("*Pago:* " + d.pago);
+    if (d.notas) out.push("*Notas:* " + d.notas);
+    out.push("");
+    out.push("_Espero tu confirmación. ¡Gracias!_ 🎁");
     return out.join("\n");
   }
   // Se expone solo para poder probar el mensaje desde la consola del navegador.
