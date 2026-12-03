@@ -2,3 +2,6 @@
 Thumbs.db
 *.log
 __pycache__/
+
+.vercel
+.env*

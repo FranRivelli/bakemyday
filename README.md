@@ -29,25 +29,16 @@ python -m http.server 8000
 
 y abrí <http://localhost:8000> en el navegador (para frenarlo: `Ctrl + C`). No abras `index.html` con doble clic: algunas cosas (como el guardado del carrito) funcionan mejor con el servidor.
 
-## Publicarla en GitHub Pages (primera vez)
+## Dónde está publicada
 
-1. Entrá a <https://github.com/new> con tu usuario **FranRivelli**.
-2. Nombre del repositorio: `bakemyday`. Dejalo **Public** y **sin** README, `.gitignore` ni licencia (el proyecto ya los trae). Tocá *Create repository*.
-3. En la carpeta del proyecto (si todavía no hiciste el repo local, antes corré `git init -b main`, `git add .` y `git commit -m "Primera versión"`):
-
-```powershell
-git remote add origin https://github.com/FranRivelli/bakemyday.git
-git branch -M main
-git push -u origin main
-```
-
-4. En GitHub: **Settings → Pages**. En *Build and deployment* elegí **Source: Deploy from a branch**, **Branch: `main`** y carpeta **`/ (root)`**. Guardá.
-5. Esperá 1–2 minutos. La página queda en **<https://franrivelli.github.io/bakemyday/>**. Ese es el link para la bio de Instagram.
+- **Link para los clientes (bio de Instagram):** <https://bakemyday-cba.vercel.app>
+- **Código:** <https://github.com/FranRivelli/bakemyday>
+- La página se aloja en Vercel (proyecto `bakemyday-cba`). El repo de GitHub guarda el código y el historial de cambios.
 
 ## Actualizar la página
 
 1. Editá el archivo (por ejemplo, un precio en `js/productos.js`) y guardalo.
-2. Subí el cambio:
+2. Guardá el cambio en git y subilo a GitHub:
 
 ```powershell
 git add .
@@ -55,9 +46,17 @@ git commit -m "Actualizo precios"
 git push
 ```
 
-3. En 1–2 minutos GitHub Pages publica la versión nueva. Si no ves el cambio, refrescá con `Ctrl + F5` (el navegador guarda una copia vieja).
+3. Publicá la versión nueva en Vercel:
 
-También podés editar los archivos directo desde la web de GitHub (ícono del lápiz → *Commit changes*), sin usar la terminal.
+```powershell
+vercel deploy --prod
+```
+
+4. En un minuto queda online. Si no ves el cambio, refrescá con `Ctrl + F5` (el navegador guarda una copia vieja).
+
+Si conectás el repo a Vercel desde su panel (Project → Settings → Git → Connect Git Repository), el paso 3 deja de hacer falta: cada `git push` publica solo.
+
+Primera vez en otra computadora: instalá Node.js, corré `npm install -g vercel`, `vercel login` y, dentro de la carpeta del proyecto, `vercel link --project bakemyday-cba`.
 
 ## Reglas del negocio implementadas
 
