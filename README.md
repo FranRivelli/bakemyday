@@ -46,17 +46,9 @@ git commit -m "Actualizo precios"
 git push
 ```
 
-3. Publicá la versión nueva en Vercel:
+3. Listo: Vercel está conectado al repo, así que cada `git push` publica solo. En 1 o 2 minutos queda online. Si no ves el cambio, refrescá con `Ctrl + F5` (el navegador guarda una copia vieja).
 
-```powershell
-vercel deploy --prod
-```
-
-4. En un minuto queda online. Si no ves el cambio, refrescá con `Ctrl + F5` (el navegador guarda una copia vieja).
-
-Si conectás el repo a Vercel desde su panel (Project → Settings → Git → Connect Git Repository), el paso 3 deja de hacer falta: cada `git push` publica solo.
-
-Primera vez en otra computadora: instalá Node.js, corré `npm install -g vercel`, `vercel login` y, dentro de la carpeta del proyecto, `vercel link --project bakemyday-cba`.
+Primera vez en otra computadora: instalá Git y cloná el repo (`git clone https://github.com/FranRivelli/bakemyday.git`). No hace falta instalar nada de Vercel para actualizar.
 
 ## Reglas del negocio implementadas
 

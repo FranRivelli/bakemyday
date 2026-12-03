@@ -557,7 +557,8 @@
     out.push("*Pago:* " + d.pago);
     if (d.notas) out.push("*Notas:* " + d.notas);
     out.push("");
-    out.push("_Espero tu confirmación. ¡Gracias!_ 🎁");
+    // El emoji va antes del texto final: en algunos Android el último carácter del enlace se rompe.
+    out.push("🎁 _Espero tu confirmación. ¡Gracias!_");
     return out.join("\n");
   }
   // Se expone solo para poder probar el mensaje desde la consola del navegador.

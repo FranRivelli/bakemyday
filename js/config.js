@@ -60,7 +60,8 @@ const CONFIG = {
   zonaHoraria: "America/Argentina/Cordoba",
 
   // Mensajes para consultas generales (botón flotante de WhatsApp).
-  mensajeConsulta: "¡Hola Bake My Day! Tengo una consulta 🎄",
+  // Importante: no termines el texto con un emoji (en algunos Android se rompe el último carácter).
+  mensajeConsulta: "¡Hola Bake My Day! 🎄 Tengo una consulta.",
 
   // Texto del aviso cuando los pedidos están cerrados.
   mensajeCierre: "¡Gracias! Ya cerramos los pedidos de Navidad 🎄",
