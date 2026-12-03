@@ -1,0 +1,592 @@
+/* ==========================================================================
+   Bake My Day — lógica de la página
+   --------------------------------------------------------------------------
+   Normalmente NO hace falta tocar este archivo: los datos que cambian seguido
+   están en config.js (negocio) y productos.js (catálogo).
+
+   Qué hace este archivo:
+   1. Rellena los textos que dependen de config.js.
+   2. Dibuja el catálogo y los filtros.
+   3. Maneja el carrito (se guarda en localStorage).
+   4. Valida el formulario y arma el mensaje de WhatsApp.
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  var LS_KEY = "bakemyday.carrito.v1";
+  var MAX_CANT = 99;
+
+  /* ------------------------------ Utilidades ------------------------------ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  // Crea un elemento. attrs: className, text y cualquier otro atributo HTML.
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v === false || v == null) return;
+      if (k === "className") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v === true ? "" : v);
+    });
+    (children || []).forEach(function (c) { if (c) node.appendChild(c); });
+    return node;
+  }
+
+  function svgUse(id, cls) {
+    var ns = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(ns, "svg");
+    s.setAttribute("class", cls || "icon");
+    s.setAttribute("aria-hidden", "true");
+    var u = document.createElementNS(ns, "use");
+    u.setAttribute("href", "#" + id);
+    s.appendChild(u);
+    return s;
+  }
+
+  // Precios: $18.000 (separador de miles argentino, sin decimales)
+  var nf = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0, useGrouping: "always" });
+  function precio(n) { return "$" + nf.format(n); }
+
+  /* ------------------------------ Fechas (hora de Córdoba) ------------------------------ */
+  // Devuelve "AAAA-MM-DD" de un instante, según la zona horaria de CONFIG (no UTC).
+  function isoEnZona(date) {
+    var partes = new Intl.DateTimeFormat("en-CA", {
+      timeZone: CONFIG.zonaHoraria, year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(date);
+    function g(t) { return partes.filter(function (p) { return p.type === t; })[0].value; }
+    return g("year") + "-" + g("month") + "-" + g("day");
+  }
+  function hoyISO() { return isoEnZona(new Date()); }
+  // Primer día permitido: ahora + horas de anticipación (24 h = mañana).
+  function minISO() { return isoEnZona(new Date(Date.now() + CONFIG.horasAnticipacion * 3600 * 1000)); }
+
+  function isoValido(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var p = s.split("-").map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return d.getUTCFullYear() === p[0] && d.getUTCMonth() === p[1] - 1 && d.getUTCDate() === p[2];
+  }
+  function fechaCorta(iso) { var p = iso.split("-"); return p[2] + "/" + p[1]; }              // 20/12
+  function fechaCompleta(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; } // 20/12/2026
+  function fechaLarga(iso) {                                                                      // 23 de diciembre
+    var p = iso.split("-").map(Number);
+    return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", timeZone: "UTC" })
+      .format(new Date(Date.UTC(p[0], p[1] - 1, p[2])));
+  }
+
+  function estadoPedidos() {
+    var hoy = hoyISO(), min = minISO(), max = CONFIG.fechaLimitePedidos;
+    // Cerrado si ya pasó la fecha límite, o si ya no alcanza la anticipación mínima para llegar a tiempo.
+    return { hoy: hoy, min: min, max: max, cerrado: hoy > max || min > max };
+  }
+
+  /* ------------------------------ Datos de config en el HTML ------------------------------ */
+  function enlaceWhatsApp(texto) {
+    return "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(texto);
+  }
+
+  function aplicarConfig() {
+    $$("[data-cfg]").forEach(function (nodo) {
+      var valor = nodo.getAttribute("data-cfg").split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, CONFIG);
+      if (valor == null) return;
+      var fmt = nodo.getAttribute("data-fmt");
+      if (fmt === "fecha") valor = fechaLarga(valor);
+      else if (fmt === "precio") valor = precio(valor);
+      nodo.textContent = valor;
+    });
+    $("#link-instagram").href = CONFIG.instagram;
+    $("#link-whatsapp-footer").href = enlaceWhatsApp(CONFIG.mensajeConsulta);
+    $("#fab-whatsapp").href = enlaceWhatsApp(CONFIG.mensajeConsulta);
+    // Pedido mínimo: solo se muestra si es mayor a 0.
+    $("#tarjeta-minimo").hidden = !(CONFIG.pedidoMinimo > 0);
+  }
+
+  /* ------------------------------ Catálogo ------------------------------ */
+  var porId = {};
+  PRODUCTOS.forEach(function (p) { porId[p.id] = p; });
+  var categoriaNombre = {};
+  CATEGORIAS.forEach(function (c) { categoriaNombre[c.id] = c.nombre; });
+
+  var filtroActual = "todos";
+
+  function renderFiltros() {
+    var cont = $("#filtros");
+    cont.textContent = "";
+    [{ id: "todos", nombre: "Todos" }].concat(CATEGORIAS).forEach(function (c) {
+      var b = el("button", { type: "button", className: "chip", "data-cat": c.id, "aria-pressed": String(c.id === filtroActual), text: c.nombre });
+      b.addEventListener("click", function () {
+        filtroActual = c.id;
+        $$(".chip", cont).forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-cat") === filtroActual)); });
+        $$(".grupo").forEach(function (g) { g.hidden = filtroActual !== "todos" && g.getAttribute("data-cat") !== filtroActual; });
+      });
+      cont.appendChild(b);
+    });
+  }
+
+  function placeholder(p) {
+    var ph = el("div", { className: "ph ph-" + p.categoria, "aria-hidden": "true" });
+    ph.appendChild(svgUse("holly", "holly"));
+    ph.appendChild(el("span", { className: "ph-nombre", text: p.nombre }));
+    ph.appendChild(el("span", { className: "ph-cat", text: categoriaNombre[p.categoria] || "" }));
+    return ph;
+  }
+
+  function crearQty(nombre, valor, onChange) {
+    var input = el("input", { type: "number", min: "1", max: String(MAX_CANT), value: String(valor), inputmode: "numeric", "aria-label": "Cantidad de " + nombre });
+    var menos = el("button", { type: "button", "aria-label": "Quitar una unidad de " + nombre, text: "−" });
+    var mas = el("button", { type: "button", "aria-label": "Sumar una unidad de " + nombre, text: "+" });
+    function fijar(n) {
+      n = parseInt(n, 10);
+      if (isNaN(n) || n < 1) n = 1;
+      if (n > MAX_CANT) n = MAX_CANT;
+      input.value = String(n);
+      if (onChange) onChange(n);
+      return n;
+    }
+    menos.addEventListener("click", function () { fijar((parseInt(input.value, 10) || 1) - 1); });
+    mas.addEventListener("click", function () { fijar((parseInt(input.value, 10) || 1) + 1); });
+    input.addEventListener("change", function () { fijar(input.value); });
+    var wrap = el("div", { className: "qty" }, [menos, input, mas]);
+    return { wrap: wrap, input: input, menos: menos, mas: mas };
+  }
+
+  function crearTarjeta(p) {
+    var disponible = p.disponible !== false;
+    var card = el("article", { className: "card" + (p.destacado ? " destacado" : "") + (disponible ? "" : " agotado"), id: "prod-" + p.id });
+
+    // Imagen: se intenta img/productos/<id>.jpg; si no existe queda el placeholder.
+    var imgWrap = el("div", { className: "card-img" });
+    imgWrap.appendChild(placeholder(p));
+    var img = el("img", { alt: "", loading: "lazy", decoding: "async", src: "img/productos/" + p.id + ".jpg" });
+    img.addEventListener("load", function () { img.alt = p.nombre; img.classList.add("cargada"); });
+    img.addEventListener("error", function () { img.remove(); });
+    imgWrap.appendChild(img);
+    if (p.etiqueta) imgWrap.appendChild(el("span", { className: "cinta", text: p.etiqueta }));
+    if (!disponible) imgWrap.appendChild(el("span", { className: "sello-agotado", text: "Agotado" }));
+    card.appendChild(imgWrap);
+
+    var body = el("div", { className: "card-body" });
+    body.appendChild(el("h3", { className: "card-nombre", text: p.nombre }));
+    body.appendChild(el("p", { className: "card-desc", text: p.descripcion }));
+
+    var selVar = null;
+    var precioEl = el("p", { className: "card-precio", text: precio(p.variantes[0].precio) });
+    if (p.variantes.length > 1) {
+      selVar = el("select", { "aria-label": "Presentación de " + p.nombre, className: "select" });
+      p.variantes.forEach(function (v, i) {
+        selVar.appendChild(el("option", { value: String(i), text: v.etiqueta + " — " + precio(v.precio) }));
+      });
+      selVar.addEventListener("change", function () { precioEl.textContent = precio(p.variantes[selVar.selectedIndex].precio); });
+      body.appendChild(selVar);
+    } else {
+      body.appendChild(el("p", { className: "card-presentacion", text: p.variantes[0].etiqueta }));
+    }
+    body.appendChild(precioEl);
+
+    var acciones = el("div", { className: "card-acciones" });
+    var q = crearQty(p.nombre, 1);
+    var btn = el("button", { type: "button", className: "btn btn-primary btn-agregar", "aria-label": "Agregar " + p.nombre + " al pedido", text: disponible ? "Agregar" : "Agotado" });
+    if (!disponible) {
+      btn.disabled = true;
+      q.input.disabled = true; q.menos.disabled = true; q.mas.disabled = true;
+    } else {
+      btn.addEventListener("click", function () {
+        var v = p.variantes[selVar ? selVar.selectedIndex : 0];
+        var cant = parseInt(q.input.value, 10) || 1;
+        agregar(p.id, v.etiqueta, cant);
+        q.input.value = "1";
+      });
+    }
+    acciones.appendChild(q.wrap);
+    acciones.appendChild(btn);
+    body.appendChild(acciones);
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderCatalogo() {
+    var cont = $("#catalogo");
+    cont.textContent = "";
+    CATEGORIAS.forEach(function (c) {
+      var items = PRODUCTOS.filter(function (p) { return p.categoria === c.id; });
+      if (!items.length) return;
+      var grupo = el("div", { className: "grupo", "data-cat": c.id });
+      grupo.appendChild(el("h3", { className: "grupo-titulo", text: c.nombre }));
+      var grid = el("div", { className: "grid" });
+      items.forEach(function (p) { grid.appendChild(crearTarjeta(p)); });
+      grupo.appendChild(grid);
+      cont.appendChild(grupo);
+    });
+  }
+
+  /* ------------------------------ Carrito ------------------------------ */
+  // Se guarda solo { id, etiqueta, cant }; el precio se toma siempre del catálogo actual.
+  var carrito = [];
+
+  function clave(it) { return it.id + "|" + it.etiqueta; }
+  function buscarVariante(p, etiqueta) {
+    for (var i = 0; i < p.variantes.length; i++) if (p.variantes[i].etiqueta === etiqueta) return p.variantes[i];
+    return null;
+  }
+
+  function cargarCarrito() {
+    try {
+      var data = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+      if (!Array.isArray(data)) return [];
+      return data.filter(function (it) {
+        var p = it && porId[it.id];
+        return p && p.disponible !== false && buscarVariante(p, it.etiqueta) && Number.isInteger(it.cant) && it.cant > 0;
+      }).map(function (it) { return { id: it.id, etiqueta: it.etiqueta, cant: Math.min(it.cant, MAX_CANT) }; });
+    } catch (e) { return []; }
+  }
+  function guardarCarrito() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(carrito)); } catch (e) { /* modo privado: se sigue sin guardar */ }
+  }
+
+  function lineas() {
+    return carrito.map(function (it) {
+      var p = porId[it.id], v = buscarVariante(p, it.etiqueta);
+      return { key: clave(it), item: it, prod: p, variante: v, subtotal: v.precio * it.cant };
+    });
+  }
+  function totalProductos() { return lineas().reduce(function (s, l) { return s + l.subtotal; }, 0); }
+  function totalUnidades() { return carrito.reduce(function (s, it) { return s + it.cant; }, 0); }
+
+  function agregar(id, etiqueta, cant) {
+    var it = carrito.filter(function (x) { return x.id === id && x.etiqueta === etiqueta; })[0];
+    if (it) it.cant = Math.min(MAX_CANT, it.cant + cant);
+    else carrito.push({ id: id, etiqueta: etiqueta, cant: Math.min(MAX_CANT, cant) });
+    guardarCarrito();
+    renderCarrito();
+    var badge = $("#carrito-cantidad");
+    badge.classList.remove("pop"); void badge.offsetWidth; badge.classList.add("pop");
+    mostrarToast(cant + "× " + porId[id].nombre + " agregado a tu pedido");
+  }
+  function cambiarCant(key, n) {
+    var it = carrito.filter(function (x) { return clave(x) === key; })[0];
+    if (!it) return;
+    it.cant = Math.max(1, Math.min(MAX_CANT, n));
+    guardarCarrito(); renderCarrito();
+  }
+  function quitar(key) {
+    carrito = carrito.filter(function (x) { return clave(x) !== key; });
+    guardarCarrito(); renderCarrito();
+  }
+  function vaciar() { carrito = []; guardarCarrito(); renderCarrito(); }
+
+  function esEnvio() {
+    var r = $('input[name="entrega"]:checked');
+    return !!r && r.value === "envio";
+  }
+
+  function renderCarrito() {
+    // Recordar qué control tenía el foco para devolvérselo después de redibujar.
+    var activo = document.activeElement, foco = null;
+    if (activo && activo.closest && activo.closest("#carrito-items")) {
+      var li = activo.closest("li");
+      foco = { key: li && li.getAttribute("data-key"), accion: activo.getAttribute("data-accion") };
+    }
+
+    var lista = $("#carrito-items");
+    lista.textContent = "";
+    var ls = lineas();
+    ls.forEach(function (l) {
+      var nombre = l.prod.nombre;
+      var li = el("li", { className: "item", "data-key": l.key });
+      var info = el("div", {}, [
+        el("div", { className: "item-nombre", text: nombre }),
+        el("div", { className: "item-var", text: l.variante.etiqueta + " · " + precio(l.variante.precio) + " c/u" })
+      ]);
+      var tot = el("div", { className: "item-precio", text: precio(l.subtotal) });
+
+      var q = crearQty(nombre, l.item.cant, function (n) { cambiarCant(l.key, n); });
+      q.menos.setAttribute("data-accion", "menos"); q.mas.setAttribute("data-accion", "mas"); q.input.setAttribute("data-accion", "input");
+      // En el carrito "−" nunca baja de 1: para sacar un producto está el botón "Quitar".
+      var btnQuitar = el("button", { type: "button", className: "item-quitar", "data-accion": "quitar", "aria-label": "Quitar " + nombre + " del pedido" }, [svgUse("i-trash"), el("span", { text: "Quitar" })]);
+      btnQuitar.addEventListener("click", function () { quitar(l.key); });
+
+      li.appendChild(info); li.appendChild(tot);
+      li.appendChild(el("div", { className: "item-controles" }, [q.wrap, btnQuitar]));
+      lista.appendChild(li);
+    });
+
+    var hayItems = ls.length > 0;
+    $("#carrito-vacio").hidden = hayItems;
+    $("#subtotal-fila").hidden = !hayItems;
+    var total = totalProductos();
+    $("#subtotal").textContent = precio(total);
+    $("#total").textContent = precio(total);
+    $("#total-envio").hidden = !esEnvio();
+
+    var n = totalUnidades();
+    $("#carrito-cantidad").textContent = String(n);
+    $("#btn-carrito").setAttribute("aria-label", "Abrir mi pedido, " + n + (n === 1 ? " producto" : " productos"));
+
+    if (foco && foco.key) {
+      $$("#carrito-items li").forEach(function (li) {
+        if (li.getAttribute("data-key") === foco.key) {
+          var objetivo = $('[data-accion="' + foco.accion + '"]', li);
+          if (objetivo) objetivo.focus();
+        }
+      });
+    }
+  }
+
+  /* ------------------------------ Aviso (toast) ------------------------------ */
+  var toastEl = null, toastTimer = null;
+  function mostrarToast(texto) {
+    if (!toastEl) {
+      toastEl = el("div", { className: "toast", role: "status", "aria-live": "polite" });
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = texto;
+    toastEl.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("visible"); }, 2200);
+  }
+
+  /* ------------------------------ Drawer del carrito ------------------------------ */
+  var drawer, overlay, ultimoFoco = null;
+  var reducirMovimiento = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fondo = ["header.site-header", "main", "footer.site-footer", "#fab-whatsapp", "#aviso-cierre"];
+
+  function ponerFondoInerte(valor) {
+    fondo.forEach(function (s) { var n = $(s); if (n) { if (valor) n.setAttribute("inert", ""); else n.removeAttribute("inert"); } });
+  }
+
+  function abrirCarrito() {
+    ultimoFoco = document.activeElement;
+    actualizarFechas();
+    overlay.hidden = false;
+    drawer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("sin-scroll");
+    ponerFondoInerte(true);
+    requestAnimationFrame(function () {
+      overlay.classList.add("visible");
+      drawer.classList.add("abierto");
+      $("#btn-cerrar").focus();
+    });
+  }
+  function cerrarCarrito() {
+    overlay.classList.remove("visible");
+    drawer.classList.remove("abierto");
+    drawer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("sin-scroll");
+    ponerFondoInerte(false);
+    setTimeout(function () { if (!drawer.classList.contains("abierto")) overlay.hidden = true; }, reducirMovimiento ? 0 : 300);
+    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+  }
+  function drawerAbierto() { return drawer.classList.contains("abierto"); }
+
+  function iniciarDrawer() {
+    drawer = $("#carrito"); overlay = $("#overlay");
+    $("#btn-carrito").addEventListener("click", abrirCarrito);
+    $("#btn-cerrar").addEventListener("click", cerrarCarrito);
+    overlay.addEventListener("click", cerrarCarrito);
+    document.addEventListener("keydown", function (e) {
+      if (!drawerAbierto()) return;
+      if (e.key === "Escape") { cerrarCarrito(); return; }
+      if (e.key === "Tab") {   // el foco se queda dentro del panel mientras está abierto
+        var f = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', drawer)
+          .filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+        if (!f.length) return;
+        var primero = f[0], ultimo = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+      }
+    });
+  }
+
+  /* ------------------------------ Formulario ------------------------------ */
+  function limpiar(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+
+  function setError(id, msg) {
+    var p = $("#err-" + id);
+    if (p) p.textContent = msg || "";
+    var campo = $("#" + id);
+    if (campo && campo.tagName !== "FIELDSET") {
+      if (msg) { campo.classList.add("invalido"); campo.setAttribute("aria-invalid", "true"); }
+      else { campo.classList.remove("invalido"); campo.removeAttribute("aria-invalid"); }
+    }
+  }
+  function limpiarErrores() {
+    ["nombre", "telefono", "entrega", "direccion", "barrio", "fecha", "franja", "pago", "general"].forEach(function (id) { setError(id, ""); });
+  }
+
+  function actualizarFechas() {
+    var est = estadoPedidos();
+    var fecha = $("#fecha");
+    fecha.min = est.min;
+    fecha.max = est.max;
+    $("#ayuda-fecha").textContent = est.cerrado
+      ? ""
+      : "Entre el " + fechaCompleta(est.min) + " y el " + fechaCompleta(est.max) + " (pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación).";
+  }
+
+  function aplicarEstadoCierre() {
+    var est = estadoPedidos();
+    var btn = $("#btn-enviar");
+    if (est.cerrado) {
+      var aviso = $("#aviso-cierre");
+      aviso.textContent = CONFIG.mensajeCierre;
+      aviso.hidden = false;
+      btn.disabled = true;
+      $("#fecha").disabled = true;
+    } else {
+      $("#aviso-cierre").hidden = true;
+      btn.disabled = false;
+      $("#fecha").disabled = false;
+    }
+  }
+
+  function iniciarFormulario() {
+    // Franjas horarias desde config.js
+    var sel = $("#franja");
+    sel.appendChild(el("option", { value: "", text: "Elegí una franja" }));
+    CONFIG.franjasHorarias.forEach(function (f) { sel.appendChild(el("option", { value: f, text: f })); });
+
+    actualizarFechas();
+
+    // Mostrar/ocultar dirección según el tipo de entrega
+    $$('input[name="entrega"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        $("#campos-envio").hidden = !esEnvio();
+        $("#total-envio").hidden = !esEnvio();
+        setError("entrega", "");
+        if (!esEnvio()) { setError("direccion", ""); setError("barrio", ""); }
+      });
+    });
+    $$('input[name="pago"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        $("#nota-pago").hidden = $('input[name="pago"]:checked').value !== "Transferencia";
+        setError("pago", "");
+      });
+    });
+    // Al escribir, se borra el error de ese campo
+    ["nombre", "telefono", "direccion", "barrio", "fecha", "franja"].forEach(function (id) {
+      var c = $("#" + id);
+      c.addEventListener("input", function () { setError(id, ""); });
+      c.addEventListener("change", function () { setError(id, ""); });
+    });
+
+    $("#form-pedido").addEventListener("submit", function (e) {
+      e.preventDefault();
+      enviarPedido();
+    });
+  }
+
+  // Devuelve { errores: [[id, mensaje], ...], datos }
+  function validar() {
+    var errores = [];
+    var est = estadoPedidos();
+    var datos = {
+      nombre: limpiar($("#nombre").value),
+      telefono: limpiar($("#telefono").value),
+      entrega: ($('input[name="entrega"]:checked') || {}).value || "",
+      direccion: limpiar($("#direccion").value),
+      barrio: limpiar($("#barrio").value),
+      fecha: $("#fecha").value,
+      franja: $("#franja").value,
+      pago: ($('input[name="pago"]:checked') || {}).value || "",
+      notas: limpiar($("#notas").value)
+    };
+
+    if (est.cerrado) errores.push(["general", CONFIG.mensajeCierre]);
+    else if (!carrito.length) errores.push(["general", "Tu pedido está vacío. Agregá al menos un producto del catálogo."]);
+    else if (CONFIG.pedidoMinimo > 0 && totalProductos() < CONFIG.pedidoMinimo) {
+      errores.push(["general", "El pedido mínimo es de " + precio(CONFIG.pedidoMinimo) + "."]);
+    }
+
+    if (!datos.nombre) errores.push(["nombre", "Ingresá tu nombre y apellido."]);
+    else if (datos.nombre.split(" ").length < 2 || datos.nombre.length < 5) errores.push(["nombre", "Ingresá nombre y apellido."]);
+
+    var digitos = datos.telefono.replace(/\D/g, "");
+    if (!datos.telefono) errores.push(["telefono", "Ingresá un teléfono de contacto."]);
+    else if (digitos.length < 8 || digitos.length > 15 || /[^\d\s()+\-.]/.test(datos.telefono)) errores.push(["telefono", "Revisá el teléfono: usá solo números (con código de área)."]);
+
+    if (!datos.entrega) errores.push(["entrega", "Elegí si retirás o querés envío."]);
+    else if (datos.entrega === "envio") {
+      if (!datos.direccion) errores.push(["direccion", "Ingresá la dirección de entrega."]);
+      if (!datos.barrio) errores.push(["barrio", "Ingresá el barrio."]);
+    }
+
+    if (!datos.fecha) errores.push(["fecha", "Elegí para qué día querés tu pedido."]);
+    else if (!isoValido(datos.fecha)) errores.push(["fecha", "La fecha no es válida."]);
+    else if (datos.fecha < est.min) errores.push(["fecha", "Pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación: elegí una fecha desde el " + fechaCompleta(est.min) + "."]);
+    else if (datos.fecha > est.max) errores.push(["fecha", "Tomamos pedidos hasta el " + fechaCompleta(est.max) + ". Elegí una fecha anterior."]);
+
+    if (!datos.franja) errores.push(["franja", "Elegí una franja horaria."]);
+    else if (CONFIG.franjasHorarias.indexOf(datos.franja) === -1) errores.push(["franja", "Elegí una de las franjas disponibles."]);
+
+    if (!datos.pago) errores.push(["pago", "Elegí el medio de pago."]);
+
+    return { errores: errores, datos: datos };
+  }
+
+  function armarMensaje(d) {
+    var out = [];
+    out.push("¡Hola " + CONFIG.nombre + "! 🎄 Quiero hacer este pedido:");
+    out.push("");
+    lineas().forEach(function (l) {
+      out.push("• " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + ") — " + precio(l.subtotal));
+    });
+    out.push("");
+    out.push("Total productos: " + precio(totalProductos()) + (d.entrega === "envio" ? " (+ envío a coordinar)" : ""));
+    out.push("");
+    out.push("Nombre: " + d.nombre);
+    out.push("Tel: " + d.telefono);
+    out.push("Entrega: " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
+    out.push("Fecha: " + fechaCorta(d.fecha));
+    out.push("Horario: " + d.franja);
+    out.push("Pago: " + d.pago);
+    if (d.notas) out.push("Notas: " + d.notas);
+    return out.join("\n");
+  }
+  // Se expone solo para poder probar el mensaje desde la consola del navegador.
+  window.__bmd = { armarMensaje: armarMensaje, validar: validar, estadoPedidos: estadoPedidos };
+
+  function enviarPedido() {
+    limpiarErrores();
+    var r = validar();
+    var previo = $("#msg-enviado"); if (previo) previo.remove();
+    if (r.errores.length) {
+      r.errores.forEach(function (e) { setError(e[0], e[1]); });
+      var primero = r.errores[0][0];
+      var destino = primero === "entrega" ? $('input[name="entrega"]') :
+                    primero === "pago" ? $('input[name="pago"]') :
+                    primero === "general" ? $("#err-general") : $("#" + primero);
+      if (destino) {
+        destino.scrollIntoView({ block: "center", behavior: reducirMovimiento ? "auto" : "smooth" });
+        if (destino.focus) destino.focus({ preventScroll: true });
+      }
+      return;
+    }
+    var url = enlaceWhatsApp(armarMensaje(r.datos));
+    // Un enlace con click() funciona mejor que window.open en celulares (no lo bloquea el navegador).
+    var a = el("a", { href: url, target: "_blank", rel: "noopener" });
+    document.body.appendChild(a); a.click(); a.remove();
+
+    var aviso = el("div", { className: "nota", id: "msg-enviado", role: "status" });
+    aviso.appendChild(document.createTextNode("Se abrió WhatsApp con tu pedido. Tocá “Enviar” allá para mandarlo. "));
+    aviso.appendChild(el("a", { href: url, target: "_blank", rel: "noopener", text: "¿No se abrió? Tocá acá." }));
+    $("#form-pedido").appendChild(aviso);
+    aviso.scrollIntoView({ block: "center" });
+  }
+
+  /* ------------------------------ Inicio ------------------------------ */
+  function iniciar() {
+    aplicarConfig();
+    renderFiltros();
+    renderCatalogo();
+    carrito = cargarCarrito();
+    guardarCarrito();
+    iniciarDrawer();
+    iniciarFormulario();
+    aplicarEstadoCierre();
+    renderCarrito();
+  }
+
+  iniciar();
+})();
