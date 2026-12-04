@@ -10,12 +10,14 @@
                   una vez creado. También define el nombre de la foto:
                   si el id es "budin-naranja", la foto va en  img/productos/budin-naranja.jpg
                   (si la foto no existe, se muestra un dibujo automático).
+                  Si cambiás un id, los carritos guardados con el id viejo se descartan solos.
    - categoria:   "panes", "budines", "dulces" o "regalar" (ver CATEGORIAS más abajo).
    - nombre:      el título que ve el cliente.
    - descripcion: 1 o 2 líneas tentadoras.
    - variantes:   lista de presentaciones con su precio. Si el producto tiene una sola,
                   la lista tiene un solo bloque. Si tiene varias (ej. 500 g y 250 g),
-                  el cliente elige con un selector.
+                  el cliente elige con un selector; queda elegida la PRIMERA de la lista
+                  y en la tarjeta se muestra "desde $X" con el precio más bajo.
        · etiqueta: lo que ve el cliente ("500 g", "caja x6"). Aparece en el pedido.
                    Si la cambiás, los carritos guardados con la etiqueta vieja se descartan.
        · precio:   número en pesos, SIN puntos ni signo ($). Ej: 18000 (no "18.000").
@@ -46,26 +48,84 @@ const CATEGORIAS = [
 
 const PRODUCTOS = [
   /* ---------------------------- PANES DULCES ---------------------------- */
+  /* Todos tienen dos presentaciones: 500 g (la que queda elegida) y 250 g. */
   {
-    id: "pan-dulce-casa",
+    id: "pd-tradicional",
     categoria: "panes",
-    nombre: "Pan dulce de la Casa",
-    descripcion: "Masa con agua de azahar, frutas abrillantadas, cerezas, nueces, almendras, castañas de cajú y pasas. El clásico de la mesa navideña, hecho en casa.",
+    nombre: "Pan dulce Tradicional",
+    descripcion: "Masa tierna con frutas abrillantadas. La receta de siempre para brindar en familia.",
     variantes: [
-      { etiqueta: "500 g", precio: 18000 },
-      { etiqueta: "250 g", precio: 9500 }
+      { etiqueta: "500 g", precio: 13000 },
+      { etiqueta: "250 g", precio: 7000 }
     ],
     disponible: true
   },
   {
-    id: "pan-dulce-premium",
+    id: "pd-goloso",
     categoria: "panes",
-    nombre: "Pan dulce Premium",
-    descripcion: "Para los chocolateros: pan dulce con chocolate semiamargo y dulce de leche. Irresistible.",
+    nombre: "Pan dulce Goloso",
+    descripcion: "Para los más golosos: masa tierna con chips de chocolate en cada porción.",
     variantes: [
-      { etiqueta: "500 g", precio: 15000 }
+      { etiqueta: "500 g", precio: 14000 },
+      { etiqueta: "250 g", precio: 7500 }
     ],
     disponible: true
+  },
+  {
+    id: "pd-dulce-noche",
+    categoria: "panes",
+    nombre: "Pan dulce Dulce Noche",
+    descripcion: "Chocolate semiamargo y dulce de leche: una dupla irresistible para los chocolateros.",
+    variantes: [
+      { etiqueta: "500 g", precio: 15000 },
+      { etiqueta: "250 g", precio: 8000 }
+    ],
+    disponible: true
+  },
+  {
+    id: "pd-selva-negra",
+    categoria: "panes",
+    nombre: "Pan dulce Selva Negra",
+    descripcion: "Chocolate y cerezas, inspirado en la famosa torta Selva Negra, en versión navideña.",
+    variantes: [
+      { etiqueta: "500 g", precio: 16000 },
+      { etiqueta: "250 g", precio: 8500 }
+    ],
+    disponible: true
+  },
+  {
+    id: "pd-crocante",
+    categoria: "panes",
+    nombre: "Pan dulce Crocante",
+    descripcion: "Chocolate, almendras, nueces y castañas de cajú para los que aman el crocante.",
+    variantes: [
+      { etiqueta: "500 g", precio: 16500 },
+      { etiqueta: "250 g", precio: 8500 }
+    ],
+    disponible: true
+  },
+  {
+    id: "pd-gourmet",
+    categoria: "panes",
+    nombre: "Pan dulce Gourmet",
+    descripcion: "Almendras, nueces y castañas de cajú: para los fanáticos de los frutos secos.",
+    variantes: [
+      { etiqueta: "500 g", precio: 17500 },
+      { etiqueta: "250 g", precio: 9000 }
+    ],
+    disponible: true
+  },
+  {
+    id: "pd-de-la-casa",
+    categoria: "panes",
+    nombre: "Pan dulce de la Casa",
+    descripcion: "Nuestra receta especial: masa con agua de azahar, frutas abrillantadas, cerezas, nueces, almendras y castañas de cajú. Sin pasas de uva.",
+    variantes: [
+      { etiqueta: "500 g", precio: 18000 },
+      { etiqueta: "250 g", precio: 9500 }
+    ],
+    disponible: true,
+    etiqueta: "La receta de la casa"
   },
 
   /* ------------------------------ BUDINES ------------------------------- */
@@ -93,7 +153,7 @@ const PRODUCTOS = [
     id: "budin-marmolado",
     categoria: "budines",
     nombre: "Budín marmolado",
-    descripcion: "El clásico de siempre, con su remolino marmolado. Ideal para el mate o el café.",
+    descripcion: "Con su remolino marmolado de siempre. Ideal para el mate o el café.",
     variantes: [
       { etiqueta: "300 g", precio: 6500 }
     ],
@@ -155,7 +215,7 @@ const PRODUCTOS = [
     id: "alfajores-maicena",
     categoria: "dulces",
     nombre: "Alfajores de maicena",
-    descripcion: "Tiernos, con dulce de leche y coco. Un clásico que no puede faltar.",
+    descripcion: "Tiernos, con dulce de leche y coco. No pueden faltar en la mesa dulce.",
     variantes: [
       { etiqueta: "caja x6", precio: 6500 }
     ],

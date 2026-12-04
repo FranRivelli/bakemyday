@@ -9,6 +9,7 @@ Página estática (HTML + CSS + JavaScript, sin frameworks ni build) para tomar 
 | Cambiar un precio | `js/productos.js` | el número `precio` del producto (sin puntos: `18000`) |
 | Marcar un producto agotado | `js/productos.js` | `disponible: true` → `disponible: false` |
 | Agregar / quitar un producto | `js/productos.js` | copiar o borrar un bloque `{ ... }` entero |
+| Abrir / cerrar los pedidos ("próximamente") | `js/config.js` | `pedidosAbiertos: false` → `true` para abrir (con `false` se ve el catálogo pero no se puede enviar el pedido) |
 | Cambiar la fecha límite | `js/config.js` | `fechaLimitePedidos: "2026-12-23"` (formato AÑO-MES-DÍA) |
 | Cambiar el WhatsApp | `js/config.js` | `whatsapp: "549..."` (solo números) |
 | Cambiar horarios / franjas | `js/config.js` | `retiro.horarios` y `franjasHorarias` |

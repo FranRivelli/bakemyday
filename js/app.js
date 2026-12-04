@@ -185,6 +185,10 @@
     var selVar = null;
     var precioEl = el("p", { className: "card-precio", text: precio(p.variantes[0].precio) });
     if (p.variantes.length > 1) {
+      // Con varias presentaciones: queda elegida la primera (500 g) y la tarjeta muestra
+      // "desde $X" (el precio más bajo) hasta que el cliente cambia el selector.
+      var minimo = Math.min.apply(null, p.variantes.map(function (v) { return v.precio; }));
+      precioEl.textContent = "desde " + precio(minimo);
       selVar = el("select", { "aria-label": "Presentación de " + p.nombre, className: "select" });
       p.variantes.forEach(function (v, i) {
         selVar.appendChild(el("option", { value: String(i), text: v.etiqueta + " — " + precio(v.precio) }));
@@ -439,17 +443,18 @@
   function aplicarEstadoCierre() {
     var est = estadoPedidos();
     var btn = $("#btn-enviar");
-    if (est.cerrado) {
-      var aviso = $("#aviso-cierre");
-      aviso.textContent = CONFIG.mensajeCierre;
-      aviso.hidden = false;
-      btn.disabled = true;
-      $("#fecha").disabled = true;
-    } else {
-      $("#aviso-cierre").hidden = true;
-      btn.disabled = false;
-      $("#fecha").disabled = false;
-    }
+    var aviso = $("#aviso-cierre");
+    var nota = $("#nota-cierre");
+    var texto = "";
+    if (CONFIG.pedidosAbiertos === false) texto = CONFIG.mensajeProximamente;   // modo "próximamente"
+    else if (est.cerrado) texto = CONFIG.mensajeCierre;                         // pasó la fecha límite
+    aviso.textContent = texto;
+    aviso.hidden = !texto;
+    nota.textContent = texto;
+    nota.hidden = !texto;
+    btn.disabled = !!texto;
+    // Con "próximamente" el cliente puede armar el pedido; solo el cierre por fecha bloquea el calendario.
+    $("#fecha").disabled = est.cerrado;
   }
 
   function iniciarFormulario() {
@@ -504,7 +509,8 @@
       notas: limpiar($("#notas").value)
     };
 
-    if (est.cerrado) errores.push(["general", CONFIG.mensajeCierre]);
+    if (CONFIG.pedidosAbiertos === false) errores.push(["general", CONFIG.mensajeProximamente]);
+    else if (est.cerrado) errores.push(["general", CONFIG.mensajeCierre]);
     else if (!carrito.length) errores.push(["general", "Tu pedido está vacío. Agregá al menos un producto del catálogo."]);
     else if (CONFIG.pedidoMinimo > 0 && totalProductos() < CONFIG.pedidoMinimo) {
       errores.push(["general", "El pedido mínimo es de " + precio(CONFIG.pedidoMinimo) + "."]);

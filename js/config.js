@@ -17,6 +17,15 @@
    ========================================================================== */
 
 const CONFIG = {
+  // ¿Están abiertos los pedidos?  true = sí, false = todavía no ("próximamente").
+  // Con false: arriba de todo aparece el aviso de abajo (mensajeProximamente), se puede ver
+  // el catálogo y armar el carrito, pero el botón "Enviar pedido por WhatsApp" queda desactivado.
+  // PARA ABRIR LOS PEDIDOS: cambiá  false  por  true  (sin comillas), guardá y subí el cambio a GitHub.
+  pedidosAbiertos: false,
+
+  // Texto del aviso que se ve mientras pedidosAbiertos sea false.
+  mensajeProximamente: "Estamos afinando nuestras recetas 🎄 Muy pronto abrimos los pedidos",
+
   // Nombre del negocio (se usa en el mensaje de WhatsApp y en los textos).
   nombre: "Bake My Day",
 
