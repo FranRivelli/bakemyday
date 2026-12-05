@@ -114,7 +114,7 @@
           <li class="paso">
             <span class="paso-icono"><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg></span>
             <h3><span class="paso-num">2</span> Mandanos el pedido por WhatsApp</h3>
-            <p>Te llega todo armado: lo revisamos y te confirmamos por ahí.</p>
+            <p>Lo revisamos y te pasamos el alias. Tu pedido queda confirmado cuando transferís la seña del <span data-cfg="seniaPorcentaje"></span>%.</p>
           </li>
           <li class="paso">
             <span class="paso-icono"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>
@@ -142,13 +142,13 @@
           </article>
           <article class="tarjeta">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bank"/></svg>
-            <h3>Pagá por transferencia</h3>
-            <p>Te pasamos el alias por WhatsApp al confirmar. Si hay envío, transferís el total con el envío incluido.</p>
+            <h3>Seña del <span data-cfg="seniaPorcentaje"></span>% por transferencia</h3>
+            <p>Para confirmar tu pedido necesitamos una seña del <span data-cfg="seniaPorcentaje"></span>% por transferencia: te pasamos el alias por WhatsApp. Sin seña no empezamos a prepararlo.</p>
           </article>
           <article class="tarjeta">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-cash"/></svg>
-            <h3>O en efectivo</h3>
-            <p>Pagás al retirar. Si pediste envío, lo coordinamos por WhatsApp.</p>
+            <h3>El resto, al retirar o recibir</h3>
+            <p>El saldo lo abonás en efectivo o por transferencia. Si pediste envío, el costo se suma al saldo y lo coordinamos por WhatsApp.</p>
           </article>
           <article class="tarjeta">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-clock"/></svg>
@@ -172,6 +172,10 @@
           <details>
             <summary>¿Con cuánta anticipación tengo que pedir y hasta cuándo?</summary>
             <p>Los pedidos se toman con al menos <span data-cfg="horasAnticipacion"></span> h de anticipación, y la fecha límite para pedir es el <span data-cfg="fechaLimitePedidos" data-fmt="fecha"></span>.</p>
+          </details>
+          <details>
+            <summary>¿Cómo confirmo mi pedido? ¿De cuánto es la seña?</summary>
+            <p>Para confirmar el pedido hay que dejar una seña del <span data-cfg="seniaPorcentaje"></span>% del valor de los productos, por transferencia. Te pasamos el alias por WhatsApp cuando recibimos tu pedido. Sin la seña no empezamos a prepararlo. El resto lo abonás al retirar o recibir, en efectivo o por transferencia (si hay envío, su costo se suma al saldo).</p>
           </details>
           <details>
             <summary>¿Cuánto cuesta el envío?</summary>
@@ -286,10 +290,10 @@
         </div>
 
         <fieldset class="campo" aria-describedby="err-pago">
-          <legend>Medio de pago <span class="req" aria-hidden="true">*</span></legend>
+          <legend>¿Cómo pagás el saldo? <span class="req" aria-hidden="true">*</span></legend>
           <label class="opcion"><input type="radio" name="pago" value="Transferencia"> <span>Transferencia</span></label>
           <label class="opcion"><input type="radio" name="pago" value="Efectivo"> <span>Efectivo</span></label>
-          <p class="nota" id="nota-pago" hidden>Te pasamos el alias por WhatsApp al confirmar (si hay envío, se suma al total).</p>
+          <p class="nota" id="nota-pago"><strong>Seña obligatoria:</strong> para confirmar el pedido se transfiere el <span data-cfg="seniaPorcentaje"></span>% del total de productos. Te pasamos el alias por WhatsApp; sin seña no empezamos. El resto se paga al retirar o recibir (si hay envío, se suma al saldo).</p>
           <p class="error" id="err-pago" role="alert"></p>
         </fieldset>
 
@@ -308,6 +312,7 @@
         <strong id="total">$0</strong>
       </div>
       <p class="total-envio" id="total-envio" hidden>+ envío a coordinar</p>
+      <p class="total-senia" id="fila-senia" hidden>Seña para confirmar (<span data-cfg="seniaPorcentaje"></span>%, por transferencia): <strong id="senia">$0</strong></p>
       <p class="total-envio" id="nota-cierre" hidden></p>
       <button type="submit" form="form-pedido" class="btn btn-whatsapp btn-block" id="btn-enviar">
         <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>

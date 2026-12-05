@@ -61,6 +61,11 @@ const CONFIG = {
   // Pasado este día aparece el aviso "ya cerramos" y se bloquea el envío.
   fechaLimitePedidos: "2026-12-23",
 
+  // Seña para confirmar el pedido, en porcentaje del total de productos (50 = la mitad).
+  // Es obligatoria y se paga por transferencia: sin seña no se empieza el pedido.
+  // La página muestra el monto, lo incluye en el mensaje de WhatsApp y los textos usan este número.
+  seniaPorcentaje: 50,
+
   // Pedido mínimo en pesos. Con 0 no se muestra nada sobre pedido mínimo.
   // Si ponés, por ejemplo, 10000, se exige ese monto para poder enviar el pedido.
   pedidoMinimo: 0,
@@ -69,7 +74,8 @@ const CONFIG = {
   zonaHoraria: "America/Argentina/Cordoba",
 
   // Mensajes para consultas generales (botón flotante de WhatsApp).
-  // Importante: no termines el texto con un emoji (en algunos Android se rompe el último carácter).
+  // Los emojis se ven bien en casi todos lados; solo el navegador interno de Instagram los rompe,
+  // y ahí la página los saca sola del mensaje (ver enlaceWhatsApp en app.js).
   mensajeConsulta: "¡Hola Bake My Day! 🎄 Tengo una consulta.",
 
   // Texto del aviso cuando los pedidos están cerrados.

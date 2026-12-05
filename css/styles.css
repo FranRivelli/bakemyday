@@ -396,6 +396,9 @@ a { color: var(--rojo); }
 .total-fila strong { font-size: 1.5rem; color: var(--rojo); }
 .total-envio { margin: 0 0 .6rem; font-size: .9rem; color: var(--choco-suave); text-align: right; }
 .total-envio[hidden] { display: none; }
+.total-senia { margin: 0 0 .6rem; font-size: .92rem; color: var(--choco); text-align: right; }
+.total-senia strong { color: var(--rojo); font-size: 1.05rem; }
+.total-senia[hidden] { display: none; }
 .total-fila + .btn { margin-top: .6rem; }
 
 /* Toast */

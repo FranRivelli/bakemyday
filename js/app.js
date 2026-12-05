@@ -91,7 +91,19 @@
 
   // En celulares usa wa.me (abre la app de WhatsApp). En computadoras usa WhatsApp Web:
   // la app de WhatsApp de Windows rompe los emojis de los mensajes precargados (se ven como "�").
+  //
+  // El navegador interno de Instagram/Facebook rompe los emojis de los mensajes precargados
+  // (se ven como "�"). Si la página se abrió desde ahí, el mensaje se manda sin emojis.
+  function enNavegadorDeApp() {
+    return /Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent);
+  }
+  function sinEmojis(texto) {
+    return texto
+      .replace(/[\uD83C-\uD83E][\uDC00-\uDFFF]|[←-⯿]|[️‍]/g, "")   // emojis y símbolos
+      .split("\n").map(function (l) { return l.replace(/ {2,}/g, " ").replace(/^ +| +$/g, ""); }).join("\n");
+  }
   function enlaceWhatsApp(texto) {
+    if (enNavegadorDeApp()) texto = sinEmojis(texto);
     var q = "text=" + encodeURIComponent(texto);
     return esCelular()
       ? "https://wa.me/" + CONFIG.whatsapp + "?" + q
@@ -267,6 +279,8 @@
     });
   }
   function totalProductos() { return lineas().reduce(function (s, l) { return s + l.subtotal; }, 0); }
+  // Seña obligatoria: porcentaje del total de productos (el envío no entra: se coordina aparte).
+  function senia() { return Math.ceil(totalProductos() * (CONFIG.seniaPorcentaje || 0) / 100); }
   function totalUnidades() { return carrito.reduce(function (s, it) { return s + it.cant; }, 0); }
 
   function agregar(id, etiqueta, cant) {
@@ -334,6 +348,8 @@
     $("#subtotal").textContent = precio(total);
     $("#total").textContent = precio(total);
     $("#total-envio").hidden = !esEnvio();
+    $("#senia").textContent = precio(senia());
+    $("#fila-senia").hidden = !hayItems || !(CONFIG.seniaPorcentaje > 0);
 
     var n = totalUnidades();
     $("#carrito-cantidad").textContent = String(n);
@@ -475,10 +491,7 @@
       });
     });
     $$('input[name="pago"]').forEach(function (r) {
-      r.addEventListener("change", function () {
-        $("#nota-pago").hidden = $('input[name="pago"]:checked').value !== "Transferencia";
-        setError("pago", "");
-      });
+      r.addEventListener("change", function () { setError("pago", ""); });
     });
     // Al escribir, se borra el error de ese campo
     ["nombre", "telefono", "direccion", "barrio", "fecha", "franja"].forEach(function (id) {
@@ -554,21 +567,25 @@
     });
     out.push("");
     out.push("*Total productos:* " + precio(totalProductos()) + (d.entrega === "envio" ? " _(+ envío a coordinar)_" : ""));
+    if (CONFIG.seniaPorcentaje > 0) {
+      var s = senia(), saldo = totalProductos() - s;
+      out.push("💰 *Seña " + CONFIG.seniaPorcentaje + "% (transferencia):* " + precio(s));
+      out.push("*Saldo:* " + precio(saldo) + (d.entrega === "envio" ? " _(+ envío)_" : "") + " — al " + (d.entrega === "envio" ? "recibir" : "retirar"));
+    }
     out.push("");
     out.push("*Nombre:* " + d.nombre);
     out.push("*Teléfono:* " + d.telefono);
     out.push("📍 *Entrega:* " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
     out.push("📅 *Fecha:* " + fechaCorta(d.fecha));
     out.push("*Horario:* " + d.franja);
-    out.push("*Pago:* " + d.pago);
+    out.push("*Pago del saldo:* " + d.pago);
     if (d.notas) out.push("*Notas:* " + d.notas);
     out.push("");
-    // El emoji va antes del texto final: en algunos Android el último carácter del enlace se rompe.
-    out.push("🎁 _Espero tu confirmación. ¡Gracias!_");
+    out.push("🎁 _Pasame el alias para transferir la seña y confirmar el pedido. ¡Gracias!_");
     return out.join("\n");
   }
   // Se expone solo para poder probar el mensaje desde la consola del navegador.
-  window.__bmd = { armarMensaje: armarMensaje, validar: validar, estadoPedidos: estadoPedidos };
+  window.__bmd = { armarMensaje: armarMensaje, validar: validar, estadoPedidos: estadoPedidos, sinEmojis: sinEmojis };
 
   function enviarPedido() {
     limpiarErrores();
@@ -592,7 +609,7 @@
     document.body.appendChild(a); a.click(); a.remove();
 
     var aviso = el("div", { className: "nota", id: "msg-enviado", role: "status" });
-    aviso.appendChild(document.createTextNode("Se abrió WhatsApp con tu pedido. Tocá “Enviar” allá para mandarlo. "));
+    aviso.appendChild(document.createTextNode("Se abrió WhatsApp con tu pedido. Tocá “Enviar” allá para mandarlo. Te pasamos el alias y, cuando transferís la seña, queda confirmado. "));
     aviso.appendChild(el("a", { href: url, target: "_blank", rel: "noopener", text: "¿No se abrió? Tocá acá." }));
     $("#form-pedido").appendChild(aviso);
     aviso.scrollIntoView({ block: "center" });
