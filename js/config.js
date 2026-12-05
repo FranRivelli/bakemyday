@@ -21,7 +21,7 @@ const CONFIG = {
   // Con false: arriba de todo aparece el aviso de abajo (mensajeProximamente), se puede ver
   // el catálogo y armar el carrito, pero el botón "Enviar pedido por WhatsApp" queda desactivado.
   // PARA ABRIR LOS PEDIDOS: cambiá  false  por  true  (sin comillas), guardá y subí el cambio a GitHub.
-  pedidosAbiertos: false,
+  pedidosAbiertos: true,
 
   // Texto del aviso que se ve mientras pedidosAbiertos sea false.
   mensajeProximamente: "Estamos afinando nuestras recetas 🎄 Muy pronto abrimos los pedidos",
