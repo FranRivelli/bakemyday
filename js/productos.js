@@ -189,16 +189,6 @@ const PRODUCTOS = [
     ],
     disponible: true
   },
-  {
-    id: "budin-banana-chocolate",
-    categoria: "budines",
-    nombre: "Budín de banana y chocolate",
-    descripcion: "Banana y chocolate, una combinación que nunca falla.",
-    variantes: [
-      { etiqueta: "300 g", precio: 7000 }
-    ],
-    disponible: true
-  },
 
   /* ------------------------------ DULCES -------------------------------- */
   {
