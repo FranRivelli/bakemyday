@@ -2,7 +2,7 @@
    CONFIGURACIÓN DEL NEGOCIO — Bake My Day
    --------------------------------------------------------------------------
    Este archivo es el único lugar donde cambian los datos "generales":
-   número de WhatsApp, fecha límite, horarios, etc.
+   número de WhatsApp, horarios, seña, etc.
 
    CÓMO EDITARLO
    - Cambiá solo lo que está entre comillas o los números/valores.
@@ -10,8 +10,7 @@
    - Guardá el archivo, subilo a GitHub y en un minuto o dos queda publicado.
 
    Ejemplos de cambios frecuentes:
-   - Cambiar la fecha límite de pedidos:  fechaLimitePedidos: "2026-12-22"
-     (formato AÑO-MES-DÍA, siempre con dos dígitos en mes y día)
+   - Abrir o cerrar los pedidos:  pedidosAbiertos: true  /  false
    - Cambiar el número de WhatsApp:  whatsapp: "549351XXXXXXX"
      (código de país 54 + 9 + código de área + número, sin espacios ni signos)
    ========================================================================== */
@@ -57,10 +56,6 @@ const CONFIG = {
   // Anticipación mínima para pedir, en horas. 24 = como mínimo el día siguiente.
   horasAnticipacion: 24,
 
-  // Último día en que se aceptan pedidos (el cliente puede elegir hasta este día inclusive).
-  // Pasado este día aparece el aviso "ya cerramos" y se bloquea el envío.
-  fechaLimitePedidos: "2026-12-23",
-
   // Seña para confirmar el pedido, en porcentaje del total de productos (50 = la mitad).
   // Es obligatoria y se paga por transferencia: sin seña no se empieza el pedido.
   // La página muestra el monto, lo incluye en el mensaje de WhatsApp y los textos usan este número.
@@ -70,16 +65,13 @@ const CONFIG = {
   // Si ponés, por ejemplo, 10000, se exige ese monto para poder enviar el pedido.
   pedidoMinimo: 0,
 
-  // Zona horaria usada para calcular "hoy", "mañana" y la fecha límite.
+  // Zona horaria usada para calcular "hoy" y la primera fecha que puede elegir el cliente.
   zonaHoraria: "America/Argentina/Cordoba",
 
   // Mensajes para consultas generales (botón flotante de WhatsApp).
   // Los emojis se ven bien en casi todos lados; solo el navegador interno de Instagram los rompe,
   // y ahí la página los saca sola del mensaje (ver enlaceWhatsApp en app.js).
   mensajeConsulta: "¡Hola Bake My Day! 🎄 Tengo una consulta.",
-
-  // Texto del aviso cuando los pedidos están cerrados.
-  mensajeCierre: "¡Gracias! Ya cerramos los pedidos de Navidad 🎄",
 
   // Año que se muestra en el pie de página.
   anio: 2026

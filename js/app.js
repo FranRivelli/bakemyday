@@ -76,10 +76,9 @@
       .format(new Date(Date.UTC(p[0], p[1] - 1, p[2])));
   }
 
+  // No hay fecha límite: solo se exige la anticipación mínima (horasAnticipacion).
   function estadoPedidos() {
-    var hoy = hoyISO(), min = minISO(), max = CONFIG.fechaLimitePedidos;
-    // Cerrado si ya pasó la fecha límite, o si ya no alcanza la anticipación mínima para llegar a tiempo.
-    return { hoy: hoy, min: min, max: max, cerrado: hoy > max || min > max };
+    return { hoy: hoyISO(), min: minISO() };
   }
 
   /* ------------------------------ Datos de config en el HTML ------------------------------ */
@@ -450,27 +449,20 @@
     var est = estadoPedidos();
     var fecha = $("#fecha");
     fecha.min = est.min;
-    fecha.max = est.max;
-    $("#ayuda-fecha").textContent = est.cerrado
-      ? ""
-      : "Entre el " + fechaCompleta(est.min) + " y el " + fechaCompleta(est.max) + " (pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación).";
+    $("#ayuda-fecha").textContent = "Pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación: desde el " + fechaCompleta(est.min) + ".";
   }
 
+  // Modo "próximamente": aviso arriba de todo y botón de enviar desactivado.
   function aplicarEstadoCierre() {
-    var est = estadoPedidos();
     var btn = $("#btn-enviar");
     var aviso = $("#aviso-cierre");
     var nota = $("#nota-cierre");
-    var texto = "";
-    if (CONFIG.pedidosAbiertos === false) texto = CONFIG.mensajeProximamente;   // modo "próximamente"
-    else if (est.cerrado) texto = CONFIG.mensajeCierre;                         // pasó la fecha límite
+    var texto = CONFIG.pedidosAbiertos === false ? CONFIG.mensajeProximamente : "";
     aviso.textContent = texto;
     aviso.hidden = !texto;
     nota.textContent = texto;
     nota.hidden = !texto;
     btn.disabled = !!texto;
-    // Con "próximamente" el cliente puede armar el pedido; solo el cierre por fecha bloquea el calendario.
-    $("#fecha").disabled = est.cerrado;
   }
 
   function iniciarFormulario() {
@@ -523,7 +515,6 @@
     };
 
     if (CONFIG.pedidosAbiertos === false) errores.push(["general", CONFIG.mensajeProximamente]);
-    else if (est.cerrado) errores.push(["general", CONFIG.mensajeCierre]);
     else if (!carrito.length) errores.push(["general", "Tu pedido está vacío. Agregá al menos un producto del catálogo."]);
     else if (CONFIG.pedidoMinimo > 0 && totalProductos() < CONFIG.pedidoMinimo) {
       errores.push(["general", "El pedido mínimo es de " + precio(CONFIG.pedidoMinimo) + "."]);
@@ -545,8 +536,6 @@
     if (!datos.fecha) errores.push(["fecha", "Elegí para qué día querés tu pedido."]);
     else if (!isoValido(datos.fecha)) errores.push(["fecha", "La fecha no es válida."]);
     else if (datos.fecha < est.min) errores.push(["fecha", "Pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación: elegí una fecha desde el " + fechaCompleta(est.min) + "."]);
-    else if (datos.fecha > est.max) errores.push(["fecha", "Tomamos pedidos hasta el " + fechaCompleta(est.max) + ". Elegí una fecha anterior."]);
-
     if (!datos.franja) errores.push(["franja", "Elegí una franja horaria."]);
     else if (CONFIG.franjasHorarias.indexOf(datos.franja) === -1) errores.push(["franja", "Elegí una de las franjas disponibles."]);
 

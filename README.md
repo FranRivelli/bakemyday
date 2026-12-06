@@ -10,7 +10,6 @@ Página estática (HTML + CSS + JavaScript, sin frameworks ni build) para tomar 
 | Marcar un producto agotado | `js/productos.js` | `disponible: true` → `disponible: false` |
 | Agregar / quitar un producto | `js/productos.js` | copiar o borrar un bloque `{ ... }` entero |
 | Abrir / cerrar los pedidos ("próximamente") | `js/config.js` | `pedidosAbiertos: false` → `true` para abrir (con `false` se ve el catálogo pero no se puede enviar el pedido) |
-| Cambiar la fecha límite | `js/config.js` | `fechaLimitePedidos: "2026-12-23"` (formato AÑO-MES-DÍA) |
 | Cambiar el WhatsApp | `js/config.js` | `whatsapp: "549..."` (solo números) |
 | Cambiar horarios / franjas | `js/config.js` | `retiro.horarios` y `franjasHorarias` |
 | Poner la foto de un producto | `img/productos/` | guardar `<id>.jpg` (ej. `budin-naranja.jpg`); el `id` está en `productos.js` |
@@ -55,7 +54,8 @@ Primera vez en otra computadora: instalá Git y cloná el repo (`git clone https
 
 - Envío: nunca se calcula un costo; siempre dice "a coordinar (Uber/Rappi, se suma al total)".
 - La dirección del retiro no aparece en la página.
-- La fecha del pedido va desde "ahora + 24 h" (según la hora de Córdoba) hasta la fecha límite.
-- Si hoy es posterior a la fecha límite, o ya no alcanza la anticipación mínima para llegar a esa fecha (por ejemplo, el 23/12), se muestra "Ya cerramos los pedidos" y se desactiva el botón de enviar.
+- No hay fecha límite de pedidos: la fecha elegible empieza en "ahora + 24 h" (según la hora de Córdoba) y no tiene tope.
+- Si `pedidosAbiertos` es `false`, se muestra el aviso "próximamente" y se desactiva el botón de enviar.
+- La seña es del 50% por transferencia, obligatoria para confirmar (se cambia con `seniaPorcentaje`).
 - `pedidoMinimo: 0` no muestra nada sobre pedido mínimo.
 - Los precios del carrito se toman siempre del catálogo actual: si cambiás un precio, se actualiza también en los carritos guardados.

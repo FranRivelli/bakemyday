@@ -170,10 +170,10 @@ const PRODUCTOS = [
     disponible: true
   },
   {
-    id: "budin-navideno",
+    id: "budin-frutos-secos",
     categoria: "budines",
-    nombre: "Budín navideño de frutas",
-    descripcion: "Con frutas abrillantadas, pasas y nueces: el sabor de la Navidad en formato budín.",
+    nombre: "Budín de frutos secos",
+    descripcion: "Con nueces, almendras y castañas de cajú, y un glasé de limón por arriba.",
     variantes: [
       { etiqueta: "300 g", precio: 8000 }
     ],
