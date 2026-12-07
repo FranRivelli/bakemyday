@@ -31,8 +31,10 @@ create table if not exists public.admins (
 
 
 -- 3) Función "¿el usuario logueado es admin?" --------------------------------
--- Compara el email del usuario logueado (viene dentro de su token) con la tabla admins.
--- "security definer" permite consultar admins aunque el usuario no pueda leerla entera.
+-- Compara el email del usuario logueado con la tabla admins, y exige que ese email esté
+-- CONFIRMADO (así nadie puede hacerse pasar por un admin registrándose con su email).
+-- "security definer" permite consultar admins y auth.users aunque el usuario no pueda leerlas.
+-- (La misma definición está en fidelidad.sql: si cambiás una, cambiá la otra.)
 create or replace function public.es_admin()
 returns boolean
 language sql
@@ -41,8 +43,11 @@ security definer
 set search_path = public
 as $$
   select exists (
-    select 1 from public.admins
-    where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+    select 1
+    from auth.users u
+    join public.admins a on a.email = lower(u.email)
+    where u.id = auth.uid()
+      and u.email_confirmed_at is not null
   );
 $$;
 
