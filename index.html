@@ -61,7 +61,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10 11v6M14 11v6"/></symbol>
   </svg>
 
-  <!-- Aviso de "próximamente" (lo muestra app.js si pedidosAbiertos es false en config.js) -->
+  <!-- Aviso de pedidos cerrados (lo muestra app.js según la tabla "ajustes" de Supabase) -->
   <div id="aviso-cierre" class="aviso-cierre" role="status" hidden></div>
 
   <header class="site-header">
@@ -324,6 +324,7 @@
   <noscript><p class="noscript">Para armar tu pedido necesitás activar JavaScript. Mientras tanto, escribinos por WhatsApp o Instagram @bakemyday.cba.</p></noscript>
 
   <script src="js/config.js"></script>
+  <script src="js/supabase-config.js"></script>
   <script src="js/productos.js"></script>
   <script src="js/app.js"></script>
 </body>

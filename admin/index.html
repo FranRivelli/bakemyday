@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel · Bake My Day</title>
+  <!-- Que no aparezca en Google ni en otros buscadores (también se manda por cabecera en vercel.json) -->
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#890F07">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <main class="panel">
+    <header class="panel-cab">
+      <img src="/img/logo-sm.png" width="52" height="52" alt="" class="panel-logo">
+      <div>
+        <h1>Bake My Day</h1>
+        <p class="panel-sub">Panel de pedidos</p>
+      </div>
+    </header>
+
+    <!-- Cargando -->
+    <section id="vista-cargando" class="tarjeta" aria-live="polite">
+      <p class="aviso-simple">Cargando…</p>
+    </section>
+
+    <!-- Supabase sin configurar -->
+    <section id="vista-sin-config" class="tarjeta" hidden>
+      <h2>Falta conectar Supabase</h2>
+      <p>Pegá la URL y la clave pública en <code>js/supabase-config.js</code> (los pasos están en <code>SUPABASE.md</code>).</p>
+    </section>
+
+    <!-- Ingreso -->
+    <section id="vista-login" class="tarjeta" hidden>
+      <h2>Ingresar</h2>
+      <form id="form-login" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+        <p class="error" id="error-login" role="alert"></p>
+        <button type="submit" class="btn" id="btn-login">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Tu cuenta no es admin -->
+    <section id="vista-sin-permiso" class="tarjeta" hidden>
+      <h2>Sin permiso</h2>
+      <p>Tu cuenta (<strong id="email-sin-permiso"></strong>) no está autorizada para modificar los pedidos.</p>
+      <button type="button" class="btn btn-claro" data-accion="salir">Cerrar sesión</button>
+    </section>
+
+    <!-- Panel -->
+    <div id="vista-panel" hidden>
+      <section class="tarjeta">
+        <h2 class="visualmente-oculto">Estado de los pedidos</h2>
+        <button type="button" id="interruptor" class="interruptor" role="switch" aria-checked="true" aria-labelledby="interruptor-texto">
+          <span class="interruptor-pista" aria-hidden="true"><span class="interruptor-perilla"></span></span>
+          <span class="interruptor-etiquetas">
+            <strong id="interruptor-texto">Pedidos abiertos</strong>
+            <span id="interruptor-detalle">Los clientes pueden pedir.</span>
+          </span>
+        </button>
+        <p class="estado" id="estado" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="tarjeta">
+        <h2>Mensaje cuando están cerrados</h2>
+        <p class="ayuda">Es el texto que ven los clientes en el aviso de arriba de la página.</p>
+        <label for="mensaje" class="visualmente-oculto">Mensaje</label>
+        <textarea id="mensaje" rows="3" maxlength="200"></textarea>
+        <p class="contador"><span id="contador">0</span>/200</p>
+        <button type="button" class="btn" id="btn-mensaje">Guardar mensaje</button>
+      </section>
+
+      <p class="ultima" id="ultima"></p>
+
+      <div class="pie-panel">
+        <a href="/" class="enlace" target="_blank" rel="noopener">Ver la página</a>
+        <button type="button" class="enlace" data-accion="salir">Cerrar sesión (<span id="email-sesion"></span>)</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/supabase-config.js"></script>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

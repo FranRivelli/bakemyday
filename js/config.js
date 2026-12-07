@@ -10,20 +10,13 @@
    - Guardá el archivo, subilo a GitHub y en un minuto o dos queda publicado.
 
    Ejemplos de cambios frecuentes:
-   - Abrir o cerrar los pedidos:  pedidosAbiertos: true  /  false
    - Cambiar el número de WhatsApp:  whatsapp: "549351XXXXXXX"
      (código de país 54 + 9 + código de área + número, sin espacios ni signos)
    ========================================================================== */
 
 const CONFIG = {
-  // ¿Están abiertos los pedidos?  true = sí, false = todavía no ("próximamente").
-  // Con false: arriba de todo aparece el aviso de abajo (mensajeProximamente), se puede ver
-  // el catálogo y armar el carrito, pero el botón "Enviar pedido por WhatsApp" queda desactivado.
-  // PARA ABRIR LOS PEDIDOS: cambiá  false  por  true  (sin comillas), guardá y subí el cambio a GitHub.
-  pedidosAbiertos: true,
-
-  // Texto del aviso que se ve mientras pedidosAbiertos sea false.
-  mensajeProximamente: "Estamos afinando nuestras recetas 🎄 Muy pronto abrimos los pedidos",
+  // Nota: abrir y cerrar los pedidos NO se hace acá: se hace desde el panel de administración
+  // (ver README, sección "Abrir y cerrar los pedidos").
 
   // Nombre del negocio (se usa en el mensaje de WhatsApp y en los textos).
   nombre: "Bake My Day",

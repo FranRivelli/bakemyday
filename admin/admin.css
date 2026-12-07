@@ -1,0 +1,89 @@
+/* Panel de administración — Bake My Day (pensado primero para el celular) */
+:root {
+  --rojo: #890F07; --choco: #221509; --choco-suave: #5a4636;
+  --crema: #F6E8C9; --crema-claro: #FBF6EE; --kraft: #C9A57B; --acebo: #2F5D3A;
+  --error: #b3261e;
+  --font-titulo: "Caveat", cursive;
+  --font-texto: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  background: var(--crema-claro); color: var(--choco);
+  font: 400 1rem/1.5 var(--font-texto);
+}
+[hidden] { display: none !important; }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.panel { max-width: 520px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.panel-cab { display: flex; align-items: center; gap: .8rem; padding: .5rem 0 1rem; }
+.panel-cab h1 { margin: 0; font: 700 2rem/1 var(--font-titulo); color: var(--rojo); }
+.panel-sub { margin: 0; color: var(--choco-suave); font-size: .9rem; }
+.panel-logo { border-radius: 50%; }
+
+.tarjeta { background: #fff; border: 2px solid var(--kraft); border-radius: 16px; padding: 1.1rem; margin-bottom: 1rem; }
+.tarjeta h2 { margin: 0 0 .5rem; font: 700 1.5rem/1.2 var(--font-titulo); color: var(--rojo); }
+.tarjeta h2.visualmente-oculto { position: absolute; }
+.aviso-simple { margin: 0; color: var(--choco-suave); }
+code { background: var(--crema); padding: .1rem .35rem; border-radius: 4px; font-size: .9em; }
+
+label { display: block; font-weight: 500; margin: .8rem 0 .3rem; }
+input, textarea {
+  width: 100%; font: inherit; color: var(--choco); background: #fff;
+  border: 2px solid var(--kraft); border-radius: 10px; padding: .7rem .8rem; min-height: 48px;
+}
+textarea { resize: vertical; min-height: 96px; }
+input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:focus-visible, .enlace:focus-visible {
+  outline: 3px solid var(--acebo); outline-offset: 2px;
+}
+
+.btn {
+  display: block; width: 100%; min-height: 52px; margin-top: 1rem; padding: .75rem 1rem;
+  font: 600 1.05rem var(--font-texto); color: var(--crema-claro); background: var(--rojo);
+  border: 0; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, .25);
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.btn[disabled] { background: #9d9488; box-shadow: none; cursor: not-allowed; }
+.btn-claro { background: #fff; color: var(--rojo); border: 2px solid var(--rojo); box-shadow: none; }
+
+.error { color: var(--error); font-weight: 500; font-size: .92rem; margin: .6rem 0 0; }
+.error:empty { display: none; }
+.ayuda { margin: 0 0 .6rem; color: var(--choco-suave); font-size: .9rem; }
+.contador { margin: .25rem 0 0; text-align: right; font-size: .8rem; color: var(--choco-suave); }
+
+/* Interruptor grande */
+.interruptor {
+  display: flex; align-items: center; gap: 1rem; width: 100%;
+  background: transparent; border: 0; padding: .4rem 0; cursor: pointer; text-align: left; color: inherit; font: inherit;
+}
+.interruptor[disabled] { cursor: progress; opacity: .7; }
+.interruptor-pista {
+  position: relative; flex: 0 0 auto; width: 112px; height: 62px; border-radius: 999px;
+  background: var(--rojo); transition: background .2s;
+}
+.interruptor[aria-checked="true"] .interruptor-pista { background: var(--acebo); }
+.interruptor-perilla {
+  position: absolute; top: 5px; left: 5px; width: 52px; height: 52px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: transform .2s;
+}
+.interruptor[aria-checked="true"] .interruptor-perilla { transform: translateX(50px); }
+.interruptor-etiquetas { display: flex; flex-direction: column; gap: .15rem; }
+.interruptor-etiquetas strong { font-size: 1.4rem; line-height: 1.15; }
+.interruptor[aria-checked="true"] strong { color: var(--acebo); }
+.interruptor[aria-checked="false"] strong { color: var(--rojo); }
+.interruptor-etiquetas span { font-size: .9rem; color: var(--choco-suave); }
+
+.estado { min-height: 1.5em; margin: .6rem 0 0; font-weight: 500; font-size: .95rem; color: var(--acebo); }
+.estado.malo { color: var(--error); }
+
+.ultima { color: var(--choco-suave); font-size: .85rem; text-align: center; margin: 0 0 1rem; }
+.pie-panel { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.enlace {
+  background: none; border: 0; padding: .6rem; min-height: 44px; font: 500 .95rem var(--font-texto);
+  color: var(--rojo); text-decoration: underline; cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interruptor-pista, .interruptor-perilla { transition: none; }
+}

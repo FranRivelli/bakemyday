@@ -9,6 +9,7 @@
    2. Dibuja el catálogo y los filtros.
    3. Maneja el carrito (se guarda en localStorage).
    4. Valida el formulario y arma el mensaje de WhatsApp.
+   5. Lee de Supabase si los pedidos están abiertos o cerrados (ver supabase-config.js).
    ========================================================================== */
 (function () {
   "use strict";
@@ -283,6 +284,7 @@
   function totalUnidades() { return carrito.reduce(function (s, it) { return s + it.cant; }, 0); }
 
   function agregar(id, etiqueta, cant) {
+    if (!pedidosAbiertos) return;   // con los pedidos cerrados no se puede agregar
     var it = carrito.filter(function (x) { return x.id === id && x.etiqueta === etiqueta; })[0];
     if (it) it.cant = Math.min(MAX_CANT, it.cant + cant);
     else carrito.push({ id: id, etiqueta: etiqueta, cant: Math.min(MAX_CANT, cant) });
@@ -452,18 +454,68 @@
     $("#ayuda-fecha").textContent = "Pedimos al menos " + CONFIG.horasAnticipacion + " h de anticipación: desde el " + fechaCompleta(est.min) + ".";
   }
 
-  // Modo "próximamente": aviso arriba de todo y botón de enviar desactivado.
-  function aplicarEstadoCierre() {
-    var btn = $("#btn-enviar");
-    var aviso = $("#aviso-cierre");
-    var nota = $("#nota-cierre");
-    var texto = CONFIG.pedidosAbiertos === false ? CONFIG.mensajeProximamente : "";
-    aviso.textContent = texto;
-    aviso.hidden = !texto;
-    nota.textContent = texto;
-    nota.hidden = !texto;
-    btn.disabled = !!texto;
+  /* ------------------------------ Pedidos abiertos / cerrados ------------------------------ */
+  // El estado se lee de la tabla "ajustes" de Supabase (se cambia desde el panel de administración).
+  // Por defecto, y si Supabase no responde, los pedidos están ABIERTOS.
+  var MENSAJE_CERRADO_DEFECTO = "Por ahora no estamos tomando pedidos. ¡Volvemos pronto!";
+  var pedidosAbiertos = true;
+  var mensajeCerrado = MENSAJE_CERRADO_DEFECTO;
+  var ultimaLecturaAjustes = 0;
+
+  // Cerrado: banner arriba de todo y botones de agregar y de enviar desactivados.
+  // El catálogo, las fotos y los precios se siguen viendo.
+  function aplicarEstadoPedidos() {
+    var cerrado = !pedidosAbiertos;
+    var aviso = $("#aviso-cierre"), nota = $("#nota-cierre");
+    aviso.textContent = cerrado ? mensajeCerrado : "";
+    aviso.hidden = !cerrado;
+    nota.textContent = cerrado ? mensajeCerrado : "";
+    nota.hidden = !cerrado;
+    $("#btn-enviar").disabled = cerrado;
+    $$(".card").forEach(function (card) {
+      if (card.classList.contains("agotado")) return;   // los agotados ya están desactivados
+      $$(".btn-agregar, .qty button, .qty input", card).forEach(function (n) { n.disabled = cerrado; });
+    });
   }
+
+  // (SUPABASE_CONFIG viene de supabase-config.js; con "const" no cuelga de window, por eso el typeof.)
+  function configSupabase() { return typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : null; }
+  function supabaseListo() {
+    var s = configSupabase();
+    // https siempre; http solo para pruebas en la propia computadora (localhost).
+    return !!(s && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))\S*$/.test(s.url || "") && s.anonKey);
+  }
+
+  // Lee la fila de "ajustes" (lectura pública). Si algo falla (sin internet, Supabase caído,
+  // tarda más de 5 s), no pasa nada: se deja el estado como está (abierto al cargar la página).
+  function cargarAjustes() {
+    if (!supabaseListo()) return Promise.resolve();
+    ultimaLecturaAjustes = Date.now();
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var corte = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    var cfg = configSupabase();
+    var url = cfg.url.replace(/\/+$/, "") + "/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado&id=eq.1";
+    return fetch(url, {
+      headers: { apikey: cfg.anonKey, Accept: "application/json" },
+      cache: "no-store",
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (filas) {
+        var f = Array.isArray(filas) && filas[0];
+        if (!f || typeof f.pedidos_abiertos !== "boolean") return;   // respuesta rara: se ignora
+        pedidosAbiertos = f.pedidos_abiertos;
+        mensajeCerrado = String(f.mensaje_cerrado || "").trim() || MENSAJE_CERRADO_DEFECTO;
+        aplicarEstadoPedidos();
+      })
+      .catch(function () { /* sin conexión con Supabase: la página sigue funcionando igual */ })
+      .then(function () { clearTimeout(corte); });
+  }
+
+  // Si el cliente deja la pestaña abierta y vuelve más tarde, se vuelve a consultar.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() - ultimaLecturaAjustes > 30000) cargarAjustes();
+  });
 
   function iniciarFormulario() {
     // Franjas horarias desde config.js
@@ -514,7 +566,7 @@
       notas: limpiar($("#notas").value)
     };
 
-    if (CONFIG.pedidosAbiertos === false) errores.push(["general", CONFIG.mensajeProximamente]);
+    if (!pedidosAbiertos) errores.push(["general", mensajeCerrado]);
     else if (!carrito.length) errores.push(["general", "Tu pedido está vacío. Agregá al menos un producto del catálogo."]);
     else if (CONFIG.pedidoMinimo > 0 && totalProductos() < CONFIG.pedidoMinimo) {
       errores.push(["general", "El pedido mínimo es de " + precio(CONFIG.pedidoMinimo) + "."]);
@@ -613,8 +665,9 @@
     guardarCarrito();
     iniciarDrawer();
     iniciarFormulario();
-    aplicarEstadoCierre();
     renderCarrito();
+    aplicarEstadoPedidos();   // arranca abierto...
+    cargarAjustes();          // ...y se corrige apenas responde Supabase
   }
 
   iniciar();
