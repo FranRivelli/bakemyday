@@ -88,6 +88,13 @@ input:focus-visible, .btn:focus-visible, .enlace:focus-visible, .selector-op:foc
 .privacidad h3 { margin: 0 0 .2rem; font: 700 1.2rem/1.2 var(--font-titulo); color: var(--rojo); }
 .privacidad p { margin: 0; }
 .privacidad-chica { margin-top: 1rem; }
+.privacidad a { color: var(--rojo); font-weight: 600; }
+
+/* Página /privacidad */
+.legal h2 { margin-top: 1.3rem; font-size: 1.45rem; }
+.legal ul { margin: .3rem 0 .4rem; padding-left: 1.2rem; }
+.legal li { margin: .3rem 0; }
+.legal .btn { margin-top: .4rem; text-decoration: none; }
 
 /* ------------------------------ La tarjeta ------------------------------ */
 .saludo { margin: 0 0 .6rem; font: 700 1.7rem/1.2 var(--font-titulo); color: var(--rojo); }
