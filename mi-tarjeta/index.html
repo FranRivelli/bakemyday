@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi tarjeta · Bake My Day</title>
+  <!-- Es una página personal: no tiene sentido que aparezca en Google (también se manda por cabecera en vercel.json) -->
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#890F07">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/css/mi-tarjeta.css">
+</head>
+<body>
+  <!-- Íconos del sello -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-sello" viewBox="0 0 40 40">
+      <path d="M20 6l2.9 8.1 8.6.3-6.8 5.3 2.4 8.3L20 23l-7.1 5 2.4-8.3-6.8-5.3 8.6-.3z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-regalo" viewBox="0 0 40 40">
+      <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="16" width="24" height="16" rx="2"/><path d="M6 12h28v4H6zM20 12v20"/>
+        <path d="M20 12c-2-5-8-5-8-2s5 2 8 2zM20 12c2-5 8-5 8-2s-5 2-8 2z"/>
+      </g>
+    </symbol>
+  </svg>
+
+  <header class="cab">
+    <a class="cab-marca" href="/" aria-label="Bake My Day, volver a la página">
+      <img src="/img/logo-sm.png" width="44" height="44" alt="" class="cab-logo">
+      <span class="cab-nombre">Bake My Day</span>
+    </a>
+    <a class="cab-volver" href="/">Ver productos</a>
+  </header>
+
+  <main class="pagina">
+    <!-- Cargando -->
+    <section id="vista-cargando" class="caja" aria-live="polite">
+      <p class="suave">Cargando…</p>
+    </section>
+
+    <!-- Supabase sin configurar -->
+    <section id="vista-sin-config" class="caja" hidden>
+      <h2>Mi tarjeta</h2>
+      <p>Las cuentas todavía no están disponibles. Mientras tanto podés hacer tu pedido igual, sin cuenta.</p>
+      <a class="btn" href="/">Ver productos</a>
+    </section>
+
+    <!-- Mensaje de error al volver de Google o de un mail -->
+    <p id="aviso-retorno" class="aviso aviso-malo" role="alert" hidden></p>
+
+    <!-- Entrada: crear cuenta / ingresar -->
+    <div id="vista-entrada" hidden>
+      <section class="caja">
+        <h1 class="titulo">Mi tarjeta de sellos</h1>
+        <p class="suave">Sumá sellos con tus compras y ganá premios. <strong>Tener cuenta es opcional:</strong> podés pedir igual sin cuenta.</p>
+        <ul class="como" id="como-funciona"></ul>
+      </section>
+
+      <section class="caja">
+        <div class="selector" role="tablist" aria-label="Crear cuenta o ingresar">
+          <button type="button" role="tab" id="tab-registro" class="selector-op" aria-selected="true" aria-controls="panel-registro">Crear cuenta</button>
+          <button type="button" role="tab" id="tab-login" class="selector-op" aria-selected="false" aria-controls="panel-login" tabindex="-1">Ya tengo cuenta</button>
+        </div>
+
+        <a id="btn-google" class="btn-google" href="#" rel="nofollow">
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.500 14.500 0 0 1 0-9.400l-7.900-6.100a24 24 0 0 0 0 21.600l7.900-6.100z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.500-5.800c-2.100 1.400-4.800 2.300-8.400 2.300-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg>
+          <span>Continuar con Google</span>
+        </a>
+        <p id="aviso-app" class="aviso aviso-suave" hidden>Google no deja entrar desde el navegador de Instagram o Facebook. Abrí esta página en Chrome o Safari (menú ··· → "Abrir en el navegador") o usá tu email.</p>
+        <p class="separador"><span>o con tu email</span></p>
+
+        <!-- Crear cuenta -->
+        <form id="panel-registro" role="tabpanel" aria-labelledby="tab-registro" novalidate>
+          <label for="reg-nombre">Tu nombre</label>
+          <input id="reg-nombre" type="text" autocomplete="name" maxlength="80" required>
+          <label for="reg-whatsapp">Tu WhatsApp</label>
+          <input id="reg-whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej.: 351 555 1234" required>
+          <label for="reg-email">Email</label>
+          <input id="reg-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+          <label for="reg-clave">Contraseña (mínimo 8 caracteres)</label>
+          <input id="reg-clave" type="password" autocomplete="new-password" minlength="8" required>
+          <label class="casilla" for="reg-privacidad">
+            <input id="reg-privacidad" type="checkbox">
+            <span>Leí y acepto el aviso de privacidad.</span>
+          </label>
+          <p class="error" id="error-registro" role="alert"></p>
+          <button type="submit" class="btn" id="btn-registro">Crear mi cuenta</button>
+        </form>
+
+        <!-- Ingresar -->
+        <form id="panel-login" role="tabpanel" aria-labelledby="tab-login" hidden novalidate>
+          <label for="log-email">Email</label>
+          <input id="log-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <label for="log-clave">Contraseña</label>
+          <input id="log-clave" type="password" autocomplete="current-password" required>
+          <p class="error" id="error-login" role="alert"></p>
+          <p class="info" id="info-login" role="status"></p>
+          <button type="submit" class="btn" id="btn-login">Entrar</button>
+          <button type="button" class="enlace" id="btn-olvide">Olvidé mi contraseña</button>
+          <button type="button" class="enlace" id="btn-reenviar" hidden>Reenviar el mail de confirmación</button>
+        </form>
+
+        <!-- Recuperar contraseña -->
+        <form id="panel-recuperar" hidden novalidate>
+          <p class="suave">Escribí tu email y te mandamos un link para elegir una contraseña nueva.</p>
+          <label for="rec-email">Email</label>
+          <input id="rec-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <p class="error" id="error-recuperar" role="alert"></p>
+          <p class="info" id="info-recuperar" role="status"></p>
+          <button type="submit" class="btn" id="btn-recuperar">Enviarme el link</button>
+          <button type="button" class="enlace" id="btn-volver-login">Volver</button>
+        </form>
+
+        <div class="privacidad" id="privacidad">
+          <h3>Aviso de privacidad</h3>
+          <p>Usamos tu nombre, tu WhatsApp y tu email solo para tus pedidos y para tu tarjeta de sellos. No los compartimos ni los usamos para otra cosa. Podés pedirnos que borremos tu cuenta y tus datos cuando quieras, escribiéndonos por WhatsApp.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Confirmar el email -->
+    <section id="vista-confirmar" class="caja" hidden>
+      <h2 class="titulo">Revisá tu mail</h2>
+      <p>Te mandamos un mail a <strong id="email-confirmar"></strong>. Tocá el link que trae para confirmar tu cuenta<span id="texto-bienvenida"></span>.</p>
+      <p class="suave">Si no lo ves, mirá en spam o en promociones. Si ya tenías cuenta con ese email, ingresá con tu contraseña.</p>
+      <p class="info" id="info-confirmar" role="status"></p>
+      <p class="error" id="error-confirmar" role="alert"></p>
+      <button type="button" class="btn btn-claro" id="btn-reenviar2">Reenviar el mail</button>
+      <button type="button" class="enlace" id="btn-confirmar-volver">Volver</button>
+    </section>
+
+    <!-- Completar nombre y WhatsApp (por ejemplo, después de entrar con Google) -->
+    <section id="vista-completar" class="caja" hidden>
+      <h2 class="titulo">Un último paso</h2>
+      <p class="suave">Necesitamos tu nombre y tu WhatsApp para avisarte de tus pedidos y de tus premios.</p>
+      <form id="form-completar" novalidate>
+        <label for="com-nombre">Tu nombre</label>
+        <input id="com-nombre" type="text" autocomplete="name" maxlength="80" required>
+        <label for="com-whatsapp">Tu WhatsApp</label>
+        <input id="com-whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej.: 351 555 1234" required>
+        <div class="privacidad privacidad-chica">
+          <p>Usamos estos datos solo para tus pedidos y tu tarjeta de sellos. No los compartimos. Podés pedirnos que borremos tu cuenta cuando quieras, por WhatsApp.</p>
+        </div>
+        <label class="casilla" for="com-privacidad">
+          <input id="com-privacidad" type="checkbox">
+          <span>Leí y acepto el aviso de privacidad.</span>
+        </label>
+        <p class="error" id="error-completar" role="alert"></p>
+        <button type="submit" class="btn" id="btn-completar">Guardar y ver mi tarjeta</button>
+      </form>
+      <button type="button" class="enlace" data-accion="salir">Salir</button>
+    </section>
+
+    <!-- Elegir contraseña nueva (link de "Olvidé mi contraseña") -->
+    <section id="vista-nueva-clave" class="caja" hidden>
+      <h2 class="titulo">Contraseña nueva</h2>
+      <form id="form-nueva-clave" novalidate>
+        <label for="nc-clave">Elegí tu contraseña nueva (mínimo 8 caracteres)</label>
+        <input id="nc-clave" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="error" id="error-nueva-clave" role="alert"></p>
+        <button type="submit" class="btn" id="btn-nueva-clave">Guardar contraseña</button>
+      </form>
+    </section>
+
+    <!-- Mi tarjeta -->
+    <div id="vista-tarjeta" hidden>
+      <p class="saludo" id="saludo"></p>
+      <p class="aviso aviso-ok" id="aviso-bienvenida" hidden></p>
+
+      <section class="tk" aria-labelledby="tk-titulo">
+        <div class="tk-borde">
+          <div class="tk-cab">
+            <div>
+              <h1 class="tk-titulo" id="tk-titulo">Bake My Day</h1>
+              <p class="tk-sub">Tarjeta de sellos · <span id="tk-numero">Nº 1</span></p>
+            </div>
+            <img src="/img/logo-sm.png" width="52" height="52" alt="" class="tk-logo">
+          </div>
+          <div class="tk-sellos" id="tk-sellos" role="img" aria-label=""></div>
+          <p class="tk-cuenta"><strong id="tk-cuenta">0 de 10</strong> sellos</p>
+        </div>
+      </section>
+
+      <p class="faltan" id="faltan" aria-live="polite"></p>
+      <p class="faltan-premio" id="faltan-premio"></p>
+
+      <section class="caja">
+        <h2>Premios de la tarjeta</h2>
+        <ul class="leyenda" id="leyenda"></ul>
+        <p class="suave chico">Los sellos los suma Bake My Day cuando entregamos tu pedido (compras desde <span id="minimo">$ 0</span>). Si tu compra no apareció, avisanos por WhatsApp.</p>
+      </section>
+
+      <section class="caja">
+        <h2>Mis premios</h2>
+        <div id="lista-premios" class="lista"></div>
+      </section>
+
+      <section class="caja" id="caja-pedidos" hidden>
+        <h2>Mis pedidos</h2>
+        <ul id="lista-pedidos" class="pedidos"></ul>
+      </section>
+
+      <section class="caja">
+        <h2>Mi cuenta</h2>
+        <p class="dato"><span>Nombre</span> <strong id="cta-nombre"></strong></p>
+        <p class="dato"><span>WhatsApp</span> <strong id="cta-whatsapp"></strong></p>
+        <p class="dato"><span>Email</span> <strong id="cta-email"></strong></p>
+        <p class="dato" id="cta-completas-fila" hidden><span>Tarjetas completadas</span> <strong id="cta-completas"></strong></p>
+        <button type="button" class="btn btn-claro" id="btn-actualizar">Actualizar mi tarjeta</button>
+        <button type="button" class="btn btn-claro" data-accion="salir">Cerrar sesión</button>
+        <a class="enlace" id="enlace-borrar" href="#" target="_blank" rel="noopener">Quiero que borren mi cuenta y mis datos</a>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/supabase-config.js"></script>
+  <script src="/js/cuenta.js"></script>
+  <script src="/js/mi-tarjeta.js"></script>
+</body>
+</html>

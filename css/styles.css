@@ -105,6 +105,24 @@ a { color: var(--rojo); }
   font: 600 .95rem var(--font-texto); cursor: pointer;
   transition: background .2s, transform .2s;
 }
+/* Enlace a "Mi tarjeta" (sellos). En pantallas angostas queda solo el ícono. */
+.btn-tarjeta {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem; margin-left: auto;
+  min-width: 44px; min-height: 44px; padding: .4rem .7rem; border-radius: 999px; flex: none;
+  border: 2px solid var(--rojo); color: var(--rojo); text-decoration: none; font: 600 .9rem var(--font-texto);
+}
+.btn-tarjeta:hover { background: rgba(137, 15, 7, .08); }
+.btn-tarjeta:focus-visible { outline: 3px solid var(--acebo); outline-offset: 2px; }
+@media (max-width: 479px) { .btn-tarjeta-texto { display: none; } .btn-tarjeta { padding: .4rem; } }
+/* Con tres elementos en el encabezado, en celulares angostos todo se achica un poco para que entre */
+@media (max-width: 399px) {
+  .header-inner { gap: .4rem; padding: 0 .75rem; }
+  .brand-logo { width: 34px; height: 34px; }
+  .brand-name { font-size: 1.2rem; }
+  .brand { gap: .3rem; }
+  .site-header .btn-pedido { padding: .45rem .6rem; font-size: .85rem; gap: .3rem; }
+}
+@media (max-width: 339px) { .site-header .btn-pedido-texto { display: none; } }
 .btn-pedido:hover { background: var(--rojo-oscuro); }
 .btn-pedido:active { transform: scale(.97); }
 .badge {
