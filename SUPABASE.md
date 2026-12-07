@@ -1,12 +1,18 @@
-# Abrir y cerrar los pedidos desde la página (Supabase)
+# Supabase: pedidos abiertos/cerrados + tarjeta de sellos
 
-Con esto, Fran y Abril entran a `tu-sitio/admin`, tocan un interruptor y los pedidos se abren o se cierran **sin tocar código**.
+Supabase es la base de datos y el sistema de cuentas de la página. Es gratis (plan Free). Con esto funciona:
 
-- La página pública lee de Supabase si los pedidos están abiertos o cerrados.
-- Si Supabase no responde, la página funciona igual, **como si estuvieran abiertos**.
-- Solo los emails que estén en la tabla `admins` pueden modificar (lo garantiza la base de datos, no el navegador).
+- **Abrir y cerrar los pedidos** desde `/admin`, sin tocar código.
+- **Tarjeta de sellos:** los clientes pueden crear una cuenta (con email y contraseña, o con Google), ver su tarjeta en `/mi-tarjeta` y sumar sellos con cada pedido entregado.
+- **Panel `/admin`:** Fran y Abril ven los pedidos pendientes, los marcan como entregados (suma el sello), ajustan sellos a mano, entregan premios y cambian la configuración.
 
-Todo es gratis (plan Free de Supabase).
+Reglas que garantiza la base de datos (no el navegador):
+
+- Cada cliente ve **solo sus propios datos**. Las y los admins ven todo.
+- Los sellos **solo se suman desde `/admin`** (más el sello de bienvenida, que se puede apagar).
+- Pedir **sin cuenta sigue siendo posible**. Si Supabase se cae, la página sigue funcionando y los pedidos salen por WhatsApp igual.
+
+> **Si ya tenías funcionando el interruptor de pedidos** (Pasos 1 a 4 de la versión anterior de esta guía), no repitas nada: ya corriste `schema.sql` y `fidelidad.sql`, y las claves ya están en `js/supabase-config.js`. Empezá directamente en el **Paso 5**.
 
 ---
 
@@ -16,82 +22,168 @@ Todo es gratis (plan Free de Supabase).
 2. **New project** (si te pide una organización, creá una: el nombre da igual).
 3. Completá:
    - **Name:** `bakemyday`
-   - **Database Password:** inventá una contraseña larga y guardala en tu gestor de contraseñas. (No la vas a usar en la página.)
+   - **Database Password:** inventá una contraseña larga y guardala en tu gestor de contraseñas. (No se usa en la página.)
    - **Region:** `South America (São Paulo)`
    - **Plan:** Free
-4. **Create new project** y esperá 1 o 2 minutos hasta que termine de prepararse.
+4. **Create new project** y esperá 1 o 2 minutos.
 
-## Paso 2 · Correr el SQL (crea las tablas y la seguridad)
+## Paso 2 · Correr el SQL (tablas y seguridad)
 
-1. En el menú de la izquierda: **SQL Editor** → **New query**.
-2. Abrí el archivo [`supabase/schema.sql`](supabase/schema.sql) de este proyecto y **copiá todo su contenido**.
-3. **Antes de pegarlo**, buscá la parte final `-- 6) Admins` y cambiá los dos emails de ejemplo por los reales de Fran y Abril, **en minúsculas** (tienen que ser los mismos con los que vas a crear los usuarios en el Paso 3):
+Son **dos archivos, en este orden**. Para cada uno: menú **SQL Editor** → **New query** → pegar todo el contenido → **Run**. Tiene que decir **Success**.
+
+1. [`supabase/schema.sql`](supabase/schema.sql): crea `ajustes` (abierto/cerrado) y `admins`.
+   **Antes de pegarlo**, buscá la parte final `-- 6) Admins` y cambiá los emails de ejemplo por los reales de Fran y Abril, **en minúsculas**:
    ```sql
    insert into public.admins (email) values
      ('email-de-fran@ejemplo.com'),
      ('email-de-abril@ejemplo.com')
    ```
-4. Pegalo en el editor y tocá **Run** (abajo a la derecha). Tiene que decir **Success. No rows returned**.
-5. Verificación: menú **Table Editor** → tiene que haber dos tablas, `ajustes` (con 1 fila: `pedidos_abiertos = true`) y `admins` (con los dos emails).
+2. [`supabase/fidelidad.sql`](supabase/fidelidad.sql): crea la tarjeta de sellos (configuración, perfiles, pedidos, tarjetas, movimientos y premios), las reglas de seguridad y las funciones que usa `/admin`.
 
-Si te equivocaste de email, corré esto en el SQL Editor:
-```sql
-delete from public.admins where email = 'el-email-mal@ejemplo.com';
-insert into public.admins (email) values ('el-email-bien@ejemplo.com');
-```
+Verificación: **Table Editor** → tienen que estar `ajustes`, `admins`, `fidelidad_config`, `perfiles`, `pedidos`, `tarjetas`, `movimientos_sellos` y `premios`.
 
-## Paso 3 · Crear los usuarios (Fran y Abril)
+## Paso 3 · Cuentas de las y los admins
+
+Un admin es una cuenta cuyo email está en la tabla `admins` **y** tiene el email confirmado. Las dos condiciones son obligatorias: sin email confirmado, nadie puede hacerse pasar por admin.
 
 1. Menú **Authentication** → **Users** → **Add user** → **Create new user**.
-2. Poné el **email** (el mismo que cargaste en `admins`) y una **contraseña** (mínimo 8 caracteres, mejor larga).
-3. Tildá **Auto Confirm User** (así no necesita confirmar por mail).
-4. **Create user**. Repetí para la otra persona.
-5. Cada uno puede cambiar su contraseña más adelante desde el mismo menú (**…** → **Send password recovery**).
+2. Poné el email (el mismo que está en `admins`) y una contraseña larga.
+3. Tildá **Auto Confirm User** → **Create user**. Repetí para la otra persona.
 
-**Muy importante: cerrar el registro público.** Si no, cualquiera podría crearse una cuenta:
+Para agregar o quitar a alguien más después (SQL Editor):
 
-1. **Authentication** → **Sign In / Providers** (en algunas versiones: **Providers** → **Email**).
-2. Desactivá **Allow new users to sign up**.
-3. Guardá (**Save**).
+```sql
+insert into public.admins (email) values ('nuevo@ejemplo.com');
+delete from public.admins where email = 'viejo@ejemplo.com';
+```
 
-(Aunque alguien se registrara, no podría modificar nada si su email no está en `admins`. Pero conviene cerrarlo igual.)
+> Ya no hay que "cerrar el registro público" como decía la versión anterior: ahora los clientes **necesitan** poder registrarse (Paso 5). Es seguro igual, porque ser cliente no da ningún permiso de admin.
 
-## Paso 4 · Copiar las claves y pegarlas en la página
+## Paso 4 · Claves en la página
 
-1. Menú **Project Settings** (engranaje) → **API** (o **Data API** / **API Keys**, según la versión del panel).
-2. Copiá dos datos:
-   - **Project URL** → algo como `https://abcdefghijkl.supabase.co`
-   - **Clave pública**: la que dice **`anon` `public`** (o **Publishable key**, que empieza con `sb_publishable_…`).
-3. Abrí [`js/supabase-config.js`](js/supabase-config.js) y pegalos entre las comillas:
+1. **Project Settings** (engranaje) → **API** (o **API Keys**).
+2. Copiá la **Project URL** y la clave pública (**anon public** o **Publishable key**, `sb_publishable_…`).
+3. Pegalas en [`js/supabase-config.js`](js/supabase-config.js):
    ```js
    const SUPABASE_CONFIG = {
      url: "https://abcdefghijkl.supabase.co",
-     anonKey: "eyJhbGciOi..."   // o "sb_publishable_..."
+     anonKey: "sb_publishable_..."
    };
    ```
 
-⚠️ **Nunca pegues la clave `service_role` ni la `secret`.** Esas dan control total de la base. Tienen que quedar solo en Supabase. La clave `anon`/publishable sí es segura de publicar: lo que protege la base son las reglas de seguridad (RLS) del Paso 2.
+⚠️ **Nunca pegues la clave `service_role` ni la `secret`** (ni en el código, ni en un mensaje, ni en el repo, que es público). Dan control total de la base. La clave pública sí es segura de publicar: lo que protege los datos son las reglas de seguridad (RLS) de los dos archivos SQL.
 
-## Paso 5 · Publicar
+---
 
-Guardá el archivo, y desde la carpeta del proyecto:
+## Paso 5 · Permitir que los clientes se registren
 
-```powershell
-git add .
-git commit -m "Conecto Supabase para abrir y cerrar pedidos"
-git push
-```
+1. **Authentication** → **Sign In / Providers** (en algunas versiones: **Providers**) → **Email**.
+2. Dejá activados:
+   - **Enable Email provider**
+   - **Allow new users to sign up** (acá se activa el registro; si estaba desactivado por la guía vieja, **activalo**)
+   - **Confirm email** (el cliente tiene que confirmar su email; así nadie suma sellos con emails falsos o ajenos)
+3. En la misma pantalla, **Minimum password length: 8** (la página ya pide 8 como mínimo).
+4. **Save**.
 
-En 1 o 2 minutos queda online.
+## Paso 6 · Direcciones (URL) a las que Supabase puede volver
 
-## Paso 6 · Usarlo
+Los mails de confirmación y de recuperar contraseña, y el ingreso con Google, vuelven a la página `/mi-tarjeta/`. Supabase solo vuelve a direcciones que estén en su lista.
 
-1. Entrá a `https://bakemyday-cba.vercel.app/admin` (escribiendo la dirección: no hay ningún botón ni enlace en la página pública).
-2. Ingresá con tu email y contraseña.
-3. Tocá el **interruptor grande** para abrir o cerrar los pedidos (al cerrar te pide confirmar).
-4. Editá el **mensaje** que ven los clientes cuando está cerrado y tocá **Guardar mensaje**.
+1. **Authentication** → **URL Configuration**.
+2. **Site URL:** `https://bakemyday-cba.vercel.app`
+3. **Redirect URLs** → **Add URL**, una por una:
+   - `https://bakemyday-cba.vercel.app/mi-tarjeta/`
+   - *(solo si querés probar en tu computadora)* `http://localhost:8000/mi-tarjeta/`
+4. **Save**.
 
-Cuando está **cerrado**: los clientes ven un aviso rojo arriba con tu mensaje, el catálogo (fotos y precios) sigue visible, pero los botones "Agregar" y "Enviar pedido por WhatsApp" quedan desactivados. El cambio se ve apenas recargan la página (o al volver a la pestaña después de 30 segundos).
+Ojo con la barra final (`/mi-tarjeta/`): tiene que estar escrita igual. Si falta una dirección, los links de los mails llevan a la página principal en vez de a "Mi tarjeta" y parece que "no pasó nada".
+
+## Paso 7 · Que los mails lleguen a los clientes (importante)
+
+Por defecto, Supabase manda los mails de confirmación con su propio servicio de prueba, y ese servicio **solo entrega a los emails del equipo del proyecto** (los de la organización) y tiene un límite muy bajo por hora (hoy 2). Es decir: con la configuración por defecto, **un cliente real no recibe el mail de confirmación** y no puede terminar de registrarse. Según [la documentación de Supabase](https://supabase.com/docs/guides/auth/auth-smtp), ese servicio es solo para probar y recomiendan configurar tu propio servidor de correo (SMTP) para uso real.
+
+Pasos:
+
+1. **Recomendado: Brevo** (<https://www.brevo.com>), gratis hasta 300 mails por día y sin tarjeta. Creá la cuenta y verificá el email desde el que van a salir los mails (por ejemplo, el Gmail de Bake My Day). Alternativas gratuitas: Resend, o el SMTP de una cuenta de Google con "contraseña de aplicación".
+2. En Brevo: **SMTP & API** → **SMTP**. Ahí están los cuatro datos: **servidor (host)**, **puerto**, **usuario (login)** y **contraseña SMTP** (se genera con *Generate a new SMTP key*).
+3. En Supabase: **Authentication** → **Emails** → **SMTP Settings** (en algunas versiones: **Project Settings** → **Authentication** → **SMTP Settings**) → **Enable custom SMTP**.
+4. Completá: **Sender email** (el email verificado), **Sender name** `Bake My Day`, host, puerto, usuario y contraseña. **Save**.
+5. **Authentication** → **Rate Limits**: subí el límite de mails por hora a algo razonable (por ejemplo 30 o más).
+
+La contraseña SMTP es un secreto: se pega **solo en Supabase**, nunca en el código.
+
+**Textos en español (opcional pero recomendado):** en **Authentication** → **Emails** → **Templates** editá *Confirm signup* y *Reset password*. Dejá siempre el enlace `{{ .ConfirmationURL }}`. Por ejemplo, para confirmar la cuenta:
+
+- **Asunto:** `Confirmá tu cuenta de Bake My Day`
+- **Cuerpo:**
+  ```html
+  <h2>¡Hola!</h2>
+  <p>Tocá el botón para confirmar tu cuenta de Bake My Day y activar tu tarjeta de sellos:</p>
+  <p><a href="{{ .ConfirmationURL }}">Confirmar mi cuenta</a></p>
+  <p>Si no creaste una cuenta, ignorá este mail.</p>
+  ```
+
+Y para recuperar contraseña (*Reset password*), asunto `Cambiá tu contraseña de Bake My Day`, mismo estilo con el botón "Elegir una contraseña nueva".
+
+## Paso 8 · Ingresar con Google
+
+Es opcional. Hay que crear una "aplicación" en Google y conectarla a Supabase. Google se va a ver como *"Ir a mbuycwfuhjiiazcqhary.supabase.co"* en la pantalla de permisos: es normal con el plan gratis.
+
+**En Google Cloud** (<https://console.cloud.google.com>, con la cuenta de Google que quieras usar para esto):
+
+1. Arriba, selector de proyectos → **Proyecto nuevo** → nombre `bakemyday` → **Crear**.
+2. Menú → **APIs y servicios** → **Pantalla de consentimiento de OAuth** (o **Google Auth Platform**) → **Comenzar**:
+   - **Nombre de la app:** `Bake My Day`
+   - **Correo de asistencia:** tu email
+   - **Público:** **Externo**
+   - **Datos de contacto:** tu email → aceptar → **Crear**
+3. En esa misma sección, **Público** (Audience) → **Publicar la app** (pasar de "En pruebas" a **"En producción"**). Si queda en pruebas, solo pueden ingresar los emails que cargues como "usuarios de prueba". Como solo se piden email y perfil básico, no requiere verificación de Google.
+4. **Credenciales** (Clients) → **Crear credenciales** → **ID de cliente de OAuth** → tipo **Aplicación web** → nombre `Bake My Day web`:
+   - **Orígenes autorizados de JavaScript:** `https://bakemyday-cba.vercel.app`
+   - **URI de redireccionamiento autorizados:** `https://mbuycwfuhjiiazcqhary.supabase.co/auth/v1/callback`
+   - **Crear**.
+5. Google muestra el **ID de cliente** y el **Secreto del cliente**. Copiá los dos.
+
+**En Supabase:**
+
+1. **Authentication** → **Sign In / Providers** → **Google**.
+2. Activá **Enable Sign in with Google**, pegá el **Client ID** y el **Client Secret** → **Save**.
+
+El secreto de cliente es una contraseña: se pega **solo en Supabase**. Si se filtra, se genera uno nuevo en Google Cloud.
+
+Notas:
+
+- Quien ingresa con Google ya tiene el email verificado: recibe el sello de bienvenida al instante y la página le pide nombre y WhatsApp.
+- Google **no deja ingresar desde el navegador interno de Instagram o Facebook**. La página lo detecta y avisa que abran el link en Chrome o Safari; con email y contraseña no hay problema.
+- Si Google dice "redirect_uri_mismatch", la dirección del paso 4 no coincide **exactamente** con la del callback de Supabase (copiala desde **Authentication → Providers → Google → Callback URL**).
+
+## Paso 9 · Prueba completa (con un email tuyo que no sea admin)
+
+1. En una ventana privada abrí `https://bakemyday-cba.vercel.app/mi-tarjeta/` y creá una cuenta con tu email.
+2. Te tiene que llegar el mail de confirmación (mirá también Spam). Tocá el enlace: tiene que abrir "Mi tarjeta" con **1 sello** de bienvenida.
+3. En la página principal, armá un pedido y enviá: arriba del formulario dice "Estás pidiendo con tu cuenta", y el mensaje de WhatsApp trae un código `BMD-####`.
+4. En `/admin` → **Pedidos** tiene que aparecer pendiente. Tocá **Entregado**: el cliente suma el sello (si el pedido supera la compra mínima).
+5. En "Mi tarjeta" (botón **Actualizar**) tiene que aparecer el sello nuevo.
+6. Probá también **Ingresar con Google** desde Chrome y **Olvidé mi contraseña**.
+7. Para limpiar la prueba: **Authentication** → **Users** → buscá tu cuenta de prueba → **⋯** → **Delete user**.
+
+## Paso 10 · Usar el panel `/admin`
+
+Entrá escribiendo `https://bakemyday-cba.vercel.app/admin` (no hay ningún enlace desde la página pública) con tu email y contraseña de admin.
+
+- **Pedidos:** lista de pedidos de clientes con cuenta que todavía no se entregaron. **Antes de tocar "Entregado", controlá el detalle y el total** y que la seña haya llegado: el total lo manda el navegador del cliente, así que esa revisión es lo que evita sellos de más. **Cancelar** descarta el pedido sin sellos.
+- **Clientes:** buscar por nombre, email o WhatsApp; ver la tarjeta, sumar o restar un sello a mano (con una nota opcional, por ejemplo para pedidos que llegaron por WhatsApp sin cuenta) y ver el historial.
+- **Premios:** premios disponibles para entregar (códigos `PRM-####`) y los últimos canjeados. Se marcan como canjeados al entregarlos.
+- **Ajustes:** interruptor de pedidos abiertos/cerrados con su mensaje; y la configuración de la tarjeta (cantidad de sellos, compra mínima, sello de bienvenida y premios por sello). Los cambios valen para los sellos que se sumen desde ese momento.
+
+## Borrar la cuenta de un cliente (si lo pide)
+
+Los clientes lo piden por WhatsApp desde el link que tiene "Mi tarjeta". Para hacerlo:
+
+1. **Authentication** → **Users** → buscá el email → **⋯** → **Delete user**.
+2. Se borran su perfil, su tarjeta, sus sellos y sus premios. Sus pedidos **quedan guardados pero anónimos**, sin ningún dato personal asociado a una cuenta.
+
+⚠️ No borres a las cuentas de admin por error.
 
 ---
 
@@ -99,15 +191,24 @@ Cuando está **cerrado**: los clientes ven un aviso rojo arriba con tu mensaje, 
 
 | Pasa esto | Qué revisar |
 |---|---|
-| `/admin` dice "Falta conectar Supabase" | No pegaste la URL y la clave en `js/supabase-config.js`, o no hiciste `git push`. |
-| "Email o contraseña incorrectos" | Revisá el usuario en Authentication → Users (¿tiene el tilde Auto Confirm?). Podés mandarte un "password recovery". |
-| "Sin permiso" después de ingresar | El email del usuario no está en la tabla `admins` (Table Editor → `admins`) o está escrito distinto. |
-| "No se guardó: tu cuenta no tiene permiso" | Lo mismo: revisá `admins`. Y que hayas corrido todo el SQL del Paso 2. |
-| El proyecto se "pausó" | En el plan gratis, Supabase pausa los proyectos tras 1 semana sin actividad. Entrá al panel de Supabase y tocá **Restore**. Mientras tanto, la página pública sigue funcionando con los pedidos abiertos. |
+| `/admin` dice "Falta conectar Supabase" | Falta la URL o la clave en `js/supabase-config.js`, o falta el `git push`. |
+| `/admin`: "Sin permiso" | El email no está en `admins` (Table Editor), está escrito distinto, o no está confirmado (Authentication → Users). |
+| `/admin` avisa "falta instalar" la tarjeta | No corriste `supabase/fidelidad.sql` (Paso 2). |
+| El cliente no recibe el mail de confirmación | Es el Paso 7: sin SMTP propio, Supabase solo entrega a emails del equipo. Revisá también Spam y el límite por hora. |
+| El link del mail abre la página principal y no "Mi tarjeta" | Falta la dirección en **URL Configuration → Redirect URLs** (Paso 6), o está escrita distinto. |
+| El link del mail dice "vencido" | Los links duran poco y sirven una sola vez. En "Mi tarjeta" hay un botón para reenviar el mail. |
+| "User already registered" / el email ya existe | Esa persona ya tiene cuenta (quizá con Google). Que use **Ingresar** o **Olvidé mi contraseña**. |
+| Google: "access blocked" o solo entran algunos | Falta **publicar** la app en Google (Paso 8, punto 3). |
+| Google: "redirect_uri_mismatch" | La URI de redirección en Google Cloud no es idéntica al callback de Supabase. |
+| El pedido de un cliente no aparece en `/admin` | Puede haber pedido sin cuenta o con la sesión vencida (el aviso se lo dice en la página). Sumá el sello a mano desde **Clientes**. |
+| El proyecto se "pausó" | El plan gratis pausa los proyectos tras 1 semana sin actividad. Entrá a Supabase y tocá **Restore**. Mientras, la página pública sigue funcionando y los pedidos salen por WhatsApp. |
 
 ## Cómo funciona la seguridad (por si te lo preguntan)
 
-- La página y el panel usan solo la clave pública. Con ella **cualquiera puede leer** la tabla `ajustes` (es solo "abierto/cerrado" y un mensaje).
-- **Modificar** exige estar logueado **y** que tu email esté en `admins`. Esa regla la aplica la base de datos (Row Level Security), así que no se puede saltear tocando la página.
-- Nadie puede agregar ni borrar filas de `ajustes`, ni modificar la lista `admins` desde la web: eso solo se hace desde el SQL Editor de Supabase.
-- `/admin` no se indexa en Google (`noindex` en la página y en la cabecera `X-Robots-Tag`).
+- **El repositorio de GitHub es público.** Por eso el código solo tiene la URL del proyecto y la clave pública, que están pensadas para ser públicas. La seguridad la dan el inicio de sesión y las reglas de la base (RLS), no esconder esos datos.
+- Cada cliente puede leer solo **su** perfil, tarjeta, pedidos, movimientos y premios; y crear pedidos **solo a su nombre**. No puede sumarse sellos, ni entregarse premios, ni tocar datos de otros.
+- Sumar sellos, entregar pedidos, canjear premios y cambiar la configuración exige ser admin (email en `admins` **y** confirmado). Lo aplica la base de datos, así que no se puede saltear tocando la página.
+- El panel y la página usan solo la clave pública y la sesión de quien ingresó; **nunca** la clave `service_role`.
+- Las contraseñas no las ve nadie del equipo: las guarda Supabase (cifradas).
+- `/admin` y `/mi-tarjeta` no se indexan en Google (`noindex`) ni se guardan en caché.
+- Datos que se guardan de cada cliente con cuenta: nombre, WhatsApp, email, su tarjeta y sus pedidos. Se usan solo para la tarjeta de sellos y se borran cuando el cliente lo pide.

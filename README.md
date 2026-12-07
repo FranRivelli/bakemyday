@@ -9,7 +9,9 @@ Página estática (HTML + CSS + JavaScript, sin frameworks ni build) para tomar 
 | Cambiar un precio | `js/productos.js` | el número `precio` del producto (sin puntos: `18000`) |
 | Marcar un producto agotado | `js/productos.js` | `disponible: true` → `disponible: false` |
 | Agregar / quitar un producto | `js/productos.js` | copiar o borrar un bloque `{ ... }` entero |
-| Abrir / cerrar los pedidos | panel `/admin` | interruptor y mensaje, sin tocar código (configuración inicial en `SUPABASE.md`) |
+| Abrir / cerrar los pedidos | panel `/admin` → Ajustes | interruptor y mensaje, sin tocar código (configuración inicial en `SUPABASE.md`) |
+| Sumar sellos, entregar pedidos y premios | panel `/admin` | pestañas Pedidos, Clientes y Premios |
+| Cambiar cantidad de sellos, premios o compra mínima | panel `/admin` → Ajustes | sección "Tarjeta de sellos" |
 | Cambiar el WhatsApp | `js/config.js` | `whatsapp: "549..."` (solo números) |
 | Cambiar horarios / franjas | `js/config.js` | `retiro.horarios` y `franjasHorarias` |
 | Poner la foto de un producto | `img/productos/` | guardar `<id>.jpg` (ej. `budin-naranja.jpg`); el `id` está en `productos.js` |
@@ -57,6 +59,18 @@ Primera vez en otra computadora: instalá Git y cloná el repo (`git clone https
 - No hay fecha límite de pedidos: la fecha elegible empieza en "ahora + 24 h" (según la hora de Córdoba) y no tiene tope.
 - Pedidos abiertos o cerrados: se guarda en Supabase y se cambia desde `/admin` (solo emails de la tabla `admins`). Cerrado = aviso arriba con el mensaje, botones de agregar y de enviar desactivados, catálogo visible. Si Supabase no responde, la página funciona como si estuviera abierta.
 - La página pública no tiene ningún enlace al panel; `/admin` lleva `noindex`.
+
+## Tarjeta de sellos (fidelidad)
+
+Toda la configuración (Supabase, mails, Google) está en `SUPABASE.md`; las tablas y la seguridad, en `supabase/schema.sql` y `supabase/fidelidad.sql`.
+
+- Las cuentas de clientes son **opcionales**: se puede pedir sin cuenta, como siempre. Se registran con email y contraseña o con Google, en `/mi-tarjeta`.
+- Con cuenta, cada pedido se guarda con un código `BMD-####` que viaja en el mensaje de WhatsApp. Sin cuenta no se guarda nada.
+- Los sellos **solo los suma una persona del equipo** desde `/admin` (al marcar el pedido como entregado, si llega a la compra mínima) o a mano. La única excepción es el sello de bienvenida, que se puede apagar en Ajustes.
+- Los premios tienen código `PRM-####` y se entregan y marcan como canjeados desde `/admin`.
+- Si falla el guardado del pedido o Supabase se cae, el pedido sale igual por WhatsApp.
+- La cuenta de un cliente se borra a pedido (ver `SUPABASE.md`); sus pedidos quedan anónimos.
+- El repositorio es público: en el código solo hay la clave pública de Supabase. Las claves `service_role`, el secreto de Google y la contraseña SMTP **nunca** van al repo.
 - La seña es del 50% por transferencia, obligatoria para confirmar (se cambia con `seniaPorcentaje`).
 - `pedidoMinimo: 0` no muestra nada sobre pedido mínimo.
 - Los precios del carrito se toman siempre del catálogo actual: si cambiás un precio, se actualiza también en los carritos guardados.
