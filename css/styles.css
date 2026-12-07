@@ -406,6 +406,11 @@ a { color: var(--rojo); }
 .ayuda, .nota { font-size: .85rem; color: var(--choco-suave); margin: .35rem 0 0; }
 .nota { padding: .6rem .8rem; background: #eef5ee; border-left: 4px solid var(--acebo); border-radius: 6px; }
 .nota-envio { margin-bottom: 1rem; }
+.nota-cuenta { margin: 0 0 1rem; padding: .6rem .8rem; font-size: .88rem; background: var(--crema); border-left: 4px solid var(--kraft-oscuro); border-radius: 6px; color: var(--choco-suave); }
+.nota-cuenta a { color: var(--rojo); font-weight: 600; }
+.nota-cuenta.con-cuenta { background: #eef5ee; border-left-color: var(--acebo); }
+.nota-cuenta[hidden] { display: none; }
+.nota-aparte-texto { margin: .5rem 0 0; font-weight: 500; }
 .error { color: var(--error); font-size: .88rem; font-weight: 500; margin: .3rem 0 0; }
 .error:empty { display: none; }
 .error-general { padding: .7rem .9rem; background: #fdeaea; border-radius: 8px; }

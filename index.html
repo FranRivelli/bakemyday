@@ -247,6 +247,8 @@
 
       <form id="form-pedido" novalidate>
         <h3 class="form-titulo">Tus datos</h3>
+        <!-- Lo completa app.js: avisa si estás pidiendo con tu cuenta (suma sellos) o invita a entrar -->
+        <p class="nota-cuenta" id="nota-cuenta" hidden></p>
 
         <div class="campo">
           <label for="nombre">Nombre y apellido <span class="req" aria-hidden="true">*</span></label>
@@ -330,6 +332,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/supabase-config.js"></script>
+  <script src="js/cuenta.js"></script>
   <script src="js/productos.js"></script>
   <script src="js/app.js"></script>
 </body>

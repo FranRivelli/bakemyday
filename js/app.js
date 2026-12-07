@@ -461,6 +461,8 @@
   var pedidosAbiertos = true;
   var mensajeCerrado = MENSAJE_CERRADO_DEFECTO;
   var ultimaLecturaAjustes = 0;
+  var enviando = false;       // mientras se registra un pedido con cuenta (evita doble envío)
+  var ultimoPedido = null;    // { firma, codigo } del último pedido registrado en esta visita
 
   // Cerrado: banner arriba de todo y botones de agregar y de enviar desactivados.
   // El catálogo, las fotos y los precios se siguen viendo.
@@ -596,11 +598,12 @@
     return { errores: errores, datos: datos };
   }
 
-  function armarMensaje(d) {
+  // codigo: opcional, el que le asignó la base (BMD-0042) cuando el cliente pidió con su cuenta.
+  function armarMensaje(d, codigo) {
     var out = [];
     // *texto* = negrita y _texto_ = cursiva en WhatsApp.
     out.push("¡Hola *" + CONFIG.nombre + "*! 🎄");
-    out.push("Quiero hacer este pedido:");
+    out.push("Quiero hacer este pedido" + (codigo ? " (código *" + codigo + "*)" : "") + ":");
     out.push("");
     out.push("🍞 *Mi pedido*");
     lineas().forEach(function (l) {
@@ -644,7 +647,72 @@
       }
       return;
     }
-    var url = enlaceWhatsApp(armarMensaje(r.datos));
+    var d = r.datos;
+    // Sin cuenta: se abre WhatsApp en el momento, igual que siempre.
+    if (!cuentaActiva()) { abrirWhatsApp(d, null, "invitado"); return; }
+
+    // Con cuenta: primero se registra el pedido (para que Bake My Day lo vea y pueda sumar el sello al entregarlo).
+    // Si algo falla, el pedido se manda igual por WhatsApp: la cuenta nunca puede impedir pedir.
+    if (enviando) return;
+    enviando = true;
+    $("#btn-enviar").disabled = true;
+    var espera = el("div", { className: "nota", id: "msg-enviado", role: "status", text: "Registrando tu pedido…" });
+    $("#form-pedido").appendChild(espera);
+    registrarPedido(d).then(function (res) {
+      enviando = false;
+      $("#btn-enviar").disabled = !pedidosAbiertos;
+      abrirWhatsApp(d, res.codigo, res.estado);
+    });
+  }
+
+  // Hay una sesión de cliente guardada en este navegador (puede estar vencida: se comprueba al enviar).
+  function cuentaActiva() {
+    return typeof BMD_CUENTA !== "undefined" && BMD_CUENTA.configurado && !!BMD_CUENTA.sesion();
+  }
+
+  // Texto del pedido que se guarda para Bake My Day (lo lee la persona del panel): claro, sin formato de WhatsApp.
+  function detallePedido(d) {
+    var out = ["Pedido:"];
+    lineas().forEach(function (l) {
+      out.push("- " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + "): " + precio(l.subtotal));
+    });
+    out.push("Total productos: " + precio(totalProductos()) + (d.entrega === "envio" ? " (+ envío a coordinar)" : ""));
+    if (CONFIG.seniaPorcentaje > 0) out.push("Seña " + CONFIG.seniaPorcentaje + "%: " + precio(senia()));
+    out.push("");
+    out.push("Nombre: " + d.nombre);
+    out.push("Teléfono: " + d.telefono);
+    out.push("Entrega: " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
+    out.push("Fecha: " + fechaCorta(d.fecha) + " · " + d.franja);
+    out.push("Pago del saldo: " + d.pago);
+    if (d.notas) out.push("Notas: " + d.notas);
+    var t = out.join("\n");
+    return t.length > 3900 ? t.slice(0, 3890) + "…" : t;
+  }
+
+  // Guarda el pedido en la tabla "pedidos". Devuelve siempre { estado, codigo }:
+  //   guardado | sesion (venció la sesión) | fallo (no se pudo guardar)
+  function registrarPedido(d) {
+    var detalle = detallePedido(d), total = totalProductos();
+    var firma = detalle + "|" + total;
+    // Si toca "enviar" de nuevo con el mismo pedido, no se duplica: se reutiliza el código.
+    if (ultimoPedido && ultimoPedido.firma === firma) return Promise.resolve({ estado: "guardado", codigo: ultimoPedido.codigo });
+
+    var yo = BMD_CUENTA.sesion();
+    var corte = new Promise(function (resolve) { setTimeout(function () { resolve({ estado: "fallo", codigo: null }); }, 8000); });
+    var guardar = BMD_CUENTA.insertar("pedidos", { cliente_id: yo.id, detalle: detalle, total: total }, "codigo")
+      .then(function (filas) {
+        var codigo = Array.isArray(filas) && filas[0] && /^BMD-\d{4,}$/.test(String(filas[0].codigo)) ? filas[0].codigo : null;
+        if (!codigo) return { estado: "fallo", codigo: null };
+        ultimoPedido = { firma: firma, codigo: codigo };
+        return { estado: "guardado", codigo: codigo };
+      })
+      .catch(function (e) { return { estado: e && e.message === "sesion" ? "sesion" : "fallo", codigo: null }; });
+    return Promise.race([guardar, corte]);
+  }
+
+  function abrirWhatsApp(d, codigo, estadoCuenta) {
+    var previo = $("#msg-enviado"); if (previo) previo.remove();
+    var url = enlaceWhatsApp(armarMensaje(d, codigo));
     // Un enlace con click() funciona mejor que window.open en celulares (no lo bloquea el navegador).
     var a = el("a", { href: url, target: "_blank", rel: "noopener" });
     document.body.appendChild(a); a.click(); a.remove();
@@ -652,8 +720,41 @@
     var aviso = el("div", { className: "nota", id: "msg-enviado", role: "status" });
     aviso.appendChild(document.createTextNode("Se abrió WhatsApp con tu pedido. Tocá “Enviar” allá para mandarlo. Te pasamos el alias y, cuando transferís la seña, queda confirmado. "));
     aviso.appendChild(el("a", { href: url, target: "_blank", rel: "noopener", text: "¿No se abrió? Tocá acá." }));
+    if (estadoCuenta === "guardado") {
+      aviso.appendChild(el("p", { className: "nota-aparte-texto", text: "Tu pedido quedó registrado con el código " + codigo + ". Cuando te lo entreguemos, se suma a tu tarjeta de sellos." }));
+    } else if (estadoCuenta === "sesion") {
+      aviso.appendChild(el("p", { className: "nota-aparte-texto", text: "Tu sesión venció, así que este pedido no quedó asociado a tu tarjeta. Ingresá de nuevo desde “Mi tarjeta”." }));
+    } else if (estadoCuenta === "fallo") {
+      aviso.appendChild(el("p", { className: "nota-aparte-texto", text: "No pudimos registrar el pedido en tu cuenta, pero se envía igual por WhatsApp. Avisanos en el chat para que lo tengamos en cuenta en tu tarjeta." }));
+    }
     $("#form-pedido").appendChild(aviso);
     aviso.scrollIntoView({ block: "center" });
+  }
+
+  // Avisa si el cliente está pidiendo con su cuenta y le completa el nombre y el teléfono si los dejó vacíos.
+  function iniciarCuenta() {
+    var nota = $("#nota-cuenta");
+    if (typeof BMD_CUENTA === "undefined" || !BMD_CUENTA.configurado) return;
+    var yo = BMD_CUENTA.sesion();
+    if (!yo) {
+      nota.className = "nota-cuenta";
+      nota.textContent = "";
+      nota.appendChild(document.createTextNode("¿Tenés cuenta? "));
+      nota.appendChild(el("a", { href: "mi-tarjeta/", text: "Ingresá" }));
+      nota.appendChild(document.createTextNode(" para sumar sellos con este pedido. Si no, pedí igual sin cuenta."));
+      nota.hidden = false;
+      return;
+    }
+    nota.className = "nota-cuenta con-cuenta";
+    nota.textContent = "Estás pidiendo con tu cuenta (" + yo.email + "): este pedido suma a tu tarjeta de sellos cuando te lo entreguemos.";
+    nota.hidden = false;
+    BMD_CUENTA.obtener("/rest/v1/perfiles?select=nombre,whatsapp&id=eq." + encodeURIComponent(yo.id))
+      .then(function (f) {
+        var p = f && f[0]; if (!p) return;
+        if (p.nombre && !$("#nombre").value) $("#nombre").value = p.nombre;
+        if (p.whatsapp && !$("#telefono").value) $("#telefono").value = p.whatsapp;
+      })
+      .catch(function () { /* si no se puede, el cliente completa los datos a mano */ });
   }
 
   /* ------------------------------ Inicio ------------------------------ */
@@ -665,6 +766,7 @@
     guardarCarrito();
     iniciarDrawer();
     iniciarFormulario();
+    iniciarCuenta();
     renderCarrito();
     aplicarEstadoPedidos();   // arranca abierto...
     cargarAjustes();          // ...y se corrige apenas responde Supabase
