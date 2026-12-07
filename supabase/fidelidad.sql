@@ -555,7 +555,8 @@ begin
 end;
 $$;
 
--- Admin: buscar clientes por nombre, email o WhatsApp
+-- Admin: buscar clientes por nombre, email o WhatsApp.
+-- Con el texto vacío devuelve todos los clientes (los más recientes primero, hasta 100).
 create or replace function public.buscar_clientes(p_texto text)
 returns table (
   id uuid, nombre text, email text, whatsapp text,
@@ -574,8 +575,8 @@ begin
   if not public.es_admin() then
     raise exception 'sin permiso';
   end if;
-  if char_length(q) < 2 then
-    return;
+  if char_length(q) = 1 then
+    return;            -- un solo carácter es muy poco para buscar
   end if;
   patron  := '%' || replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
   digitos := regexp_replace(q, '\D', '', 'g');
@@ -587,12 +588,13 @@ begin
            (select count(*) from public.tarjetas tc where tc.cliente_id = p.id and tc.completa)
       from public.perfiles p
       left join public.tarjetas ta on ta.cliente_id = p.id and not ta.completa
-     where p.nombre   ilike patron
+     where q = ''
+        or p.nombre   ilike patron
         or p.email    ilike patron
         or p.whatsapp ilike patron
         or (char_length(digitos) >= 4 and regexp_replace(coalesce(p.whatsapp, ''), '\D', '', 'g') like '%' || digitos || '%')
-     order by p.nombre nulls last, p.email
-     limit 25;
+     order by (case when q = '' then p.creado_en end) desc nulls last, p.nombre nulls last, p.email
+     limit 100;
 end;
 $$;
 

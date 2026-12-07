@@ -195,6 +195,7 @@
     if (nombre === "premios") cargarPremios();
     if (nombre === "clientes") {
       if (sinFidelidad) avisoSinFidelidad($("lista-clientes"));
+      else if (!clienteActual) buscarClientes();      // muestra la lista (o el resultado de la búsqueda)
     }
   }
 
@@ -374,19 +375,26 @@
 
   /* ------------------------------ Clientes ------------------------------ */
   var buscarTimer = null, buscarNro = 0;
+  var LIMITE_CLIENTES = 100;      // el mismo número que el límite de buscar_clientes en el SQL
 
   function buscarClientes() {
     var q = $("buscar").value.trim();
     var lista = $("lista-clientes");
     var nro = ++buscarNro;
     if (sinFidelidad) { avisoSinFidelidad(lista); return; }
-    if (q.length < 2) { vaciar(lista); msg("estado-clientes", q ? "Escribí al menos 2 letras o números." : ""); return; }
-    msg("estado-clientes", "Buscando…");
+    if (q.length === 1) { vaciar(lista); msg("estado-clientes", "Escribí al menos 2 letras o números."); return; }
+    // Sin texto: se muestran todos los clientes (los más recientes primero).
+    msg("estado-clientes", q ? "Buscando…" : "Cargando clientes…");
     rpc("buscar_clientes", { p_texto: q }).then(function (filas) {
       if (nro !== buscarNro) return;      // llegó tarde: ya hay una búsqueda más nueva
-      msg("estado-clientes", "");
       vaciar(lista);
-      if (!filas.length) { lista.appendChild(el("p", "vacio", "No encontramos clientes con ese dato.")); return; }
+      if (!filas.length) {
+        msg("estado-clientes", "");
+        lista.appendChild(el("p", "vacio", q ? "No encontramos clientes con ese dato." : "Todavía no hay clientes con cuenta."));
+        return;
+      }
+      msg("estado-clientes", q ? "" :
+        plural(filas.length, "cliente", "clientes") + (filas.length >= LIMITE_CLIENTES ? " (los más recientes: usá el buscador para encontrar a otro)" : ""));
       filas.forEach(function (cl) { lista.appendChild(tarjetaCliente(cl)); });
     }).catch(function (e) {
       if (nro !== buscarNro) return;
