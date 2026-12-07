@@ -3,8 +3,14 @@
    --------------------------------------------------------------------------
    - Ingreso con email y contraseña (Supabase Auth).
    - Solo pueden modificar los emails que estén en la tabla "admins": lo decide la
-     base de datos (Row Level Security), no este archivo. Acá solo se usa la clave
-     pública (anon). La clave "service_role" NUNCA va en el navegador.
+     base de datos (Row Level Security y funciones que comprueban es_admin()), no
+     este archivo. Acá solo se usa la clave pública (anon). La clave "service_role"
+     NUNCA va en el navegador.
+   - Secciones: Pedidos pendientes (Entregado / Cancelar), Clientes (buscar y sumar o
+     restar sellos), Premios (Canjeado) y Ajustes (abrir/cerrar pedidos, mensaje y
+     configuración de la tarjeta de sellos).
+   - Todo lo que viene de la base se dibuja con textContent (nunca con innerHTML),
+     así que un nombre o un pedido con símbolos raros no puede romper la pantalla.
    - Sin librerías: usa directamente la API de Supabase con fetch.
    ========================================================================== */
 (function () {
@@ -17,10 +23,25 @@
   var LS_SESION = "bmd.admin.sesion";
   var sesion = null;           // { access_token, refresh_token, expires_at, email }
   var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, actualizado_en, actualizado_por }
+  var cfg = null;              // configuración de la tarjeta de sellos (tabla fidelidad_config)
+  var sinFidelidad = false;    // true si todavía no se corrió supabase/fidelidad.sql
+  var pestana = "pedidos";
+  var clienteActual = null;
+  var ultimaCargaPedidos = 0;
 
   function $(id) { return document.getElementById(id); }
   var VISTAS = ["vista-cargando", "vista-sin-config", "vista-login", "vista-sin-permiso", "vista-panel"];
   function mostrar(id) { VISTAS.forEach(function (v) { $(v).hidden = v !== id; }); }
+
+  function el(tag, clase, texto) {
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto !== undefined && texto !== null) e.textContent = texto;
+    return e;
+  }
+  function vaciar(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function pesos(n) { return "$ " + Number(n || 0).toLocaleString("es-AR"); }
+  function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
 
   /* ------------------------------ Sesión ------------------------------ */
   function leerSesion() {
@@ -64,7 +85,7 @@
   // Llamada con la sesión del usuario; si el token venció lo renueva, y si no se puede, vuelve al login.
   function sesionVencida() {
     borrarSesion();
-    ajustes = null;
+    ajustes = null; cfg = null; clienteActual = null;
     estado("");
     $("error-login").textContent = "Tu sesión venció. Ingresá de nuevo.";
     mostrar("vista-login");
@@ -84,12 +105,402 @@
     });
   }
 
-  /* ------------------------------ Pantallas ------------------------------ */
+  // Igual que api(), pero si la base responde con error lo convierte en un Error con el mensaje de la base.
+  function pedir(ruta, opciones) {
+    return api(ruta, opciones).then(function (r) {
+      if (r.ok) return r;
+      return r.json().catch(function () { return null; }).then(function (d) {
+        var e = new Error(d && d.message ? String(d.message) : "http " + r.status);
+        e.codigo = d && d.code; e.http = r.status;
+        throw e;
+      });
+    });
+  }
+  function obtener(ruta) { return pedir(ruta, { method: "GET" }).then(function (r) { return r.json(); }); }
+  function rpc(nombre, args) {
+    return pedir("/rest/v1/rpc/" + nombre, { method: "POST", body: JSON.stringify(args || {}) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) { return t ? JSON.parse(t) : null; });
+  }
+  // PATCH que devuelve la fila nueva. Si la base rechaza el cambio por permisos, no da error: devuelve 0 filas.
+  function modificar(ruta, cambios) {
+    return pedir(ruta, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(cambios) })
+      .then(function (r) { return r.json(); })
+      .then(function (filas) {
+        if (!filas.length) throw new Error("permiso");
+        return filas[0];
+      });
+  }
+
+  // Texto de error para mostrar. Los mensajes que escribió la base (en castellano) se muestran tal cual.
+  function textoError(e) {
+    if (!e || e.message === "sesion") return null;
+    if (e.message === "permiso" || e.message === "sin permiso") return "Tu cuenta no tiene permiso para hacer esto.";
+    if (e.codigo === "P0001" && e.message) return e.message.charAt(0).toUpperCase() + e.message.slice(1);
+    return "No se pudo completar. Revisá tu conexión e intentá de nuevo.";
+  }
+  function faltaInstalar(e) {
+    return !!e && (e.http === 404 || e.codigo === "PGRST205" || e.codigo === "42P01" || e.codigo === "PGRST202");
+  }
+  function msg(id, texto, malo) {
+    var e = $(id);
+    e.textContent = texto || "";
+    e.classList.toggle("malo", !!malo);
+  }
+  function estado(texto, malo) { msg("estado", texto, malo); }
+  function aviso(id, e) { var t = textoError(e); if (t) msg(id, t, true); }
+
+  /* ------------------------------ Formato ------------------------------ */
   function textoFecha(iso) {
     try { return new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Cordoba", dateStyle: "short", timeStyle: "short" }); }
     catch (e) { return ""; }
   }
+  function nombreCliente(p) {
+    if (!p) return "Cuenta eliminada";
+    return p.nombre || p.email || "Cliente sin nombre";
+  }
+  function enlaceWhatsApp(num) {
+    var d = String(num || "").replace(/\D/g, "");
+    if (d.length < 8) return "";
+    if (d.length === 10) d = "549" + d;       // número argentino sin código de país: se agrega el 54 9
+    return "https://wa.me/" + d;
+  }
+  function lineaContacto(p) {
+    var partes = [];
+    if (p && p.email) partes.push(p.email);
+    if (p && p.whatsapp) partes.push(p.whatsapp);
+    return partes.join(" · ");
+  }
+  function compraMinima() { return cfg ? cfg.compra_minima : 0; }
+  function cantidadSellos() { return cfg ? cfg.cantidad_sellos : 10; }
 
+  function avisoSinFidelidad(contenedor) {
+    vaciar(contenedor);
+    contenedor.appendChild(el("p", "vacio", "Falta instalar la tarjeta de sellos en Supabase: corré el archivo supabase/fidelidad.sql en el SQL Editor (los pasos están en SUPABASE.md)."));
+  }
+
+  /* ------------------------------ Pestañas ------------------------------ */
+  var NOMBRES_TAB = ["pedidos", "clientes", "premios", "ajustes"];
+
+  function irA(nombre) {
+    pestana = nombre;
+    NOMBRES_TAB.forEach(function (n) {
+      var activa = n === nombre;
+      var b = $("tab-" + n);
+      b.setAttribute("aria-selected", String(activa));
+      b.tabIndex = activa ? 0 : -1;
+      $("seccion-" + n).hidden = !activa;
+    });
+    if (nombre === "pedidos") cargarPedidos();
+    if (nombre === "premios") cargarPremios();
+    if (nombre === "clientes") {
+      if (sinFidelidad) avisoSinFidelidad($("lista-clientes"));
+    }
+  }
+
+  function globo(id, n) {
+    var g = $(id);
+    g.textContent = n > 99 ? "99+" : String(n);
+    g.hidden = !n;
+  }
+
+  /* ------------------------------ Pedidos pendientes ------------------------------ */
+  function textoAyudaPedidos() {
+    $("ayuda-pedidos").textContent = cfg
+      ? "Al tocar \"Entregado\", si el total llega a " + pesos(cfg.compra_minima) + " el cliente suma 1 sello. Revisá el detalle y el total antes de confirmar."
+      : "";
+  }
+
+  function cargarPedidos() {
+    var lista = $("lista-pedidos");
+    if (sinFidelidad) { avisoSinFidelidad(lista); globo("globo-pedidos", 0); return Promise.resolve(); }
+    msg("estado-pedidos", "");
+    textoAyudaPedidos();
+    return obtener("/rest/v1/pedidos?select=id,codigo,detalle,total,creado_en,cliente_id,perfiles(nombre,email,whatsapp)&estado=eq.pendiente&order=creado_en.asc&limit=100")
+      .then(function (filas) {
+        ultimaCargaPedidos = Date.now();
+        globo("globo-pedidos", filas.length);
+        vaciar(lista);
+        if (!filas.length) { lista.appendChild(el("p", "vacio", "No hay pedidos pendientes.")); return; }
+        filas.forEach(function (p) { lista.appendChild(tarjetaPedido(p)); });
+      })
+      .catch(function (e) {
+        if (faltaInstalar(e)) { sinFidelidad = true; avisoSinFidelidad(lista); return; }
+        aviso("estado-pedidos", e);
+      });
+  }
+
+  function tarjetaPedido(p) {
+    var c = el("article", "item");
+    var cab = el("div", "item-cab");
+    cab.appendChild(el("span", "item-cod", p.codigo));
+    cab.appendChild(el("span", "item-fecha", textoFecha(p.creado_en)));
+    c.appendChild(cab);
+
+    c.appendChild(el("p", "item-cliente", nombreCliente(p.perfiles)));
+    if (p.perfiles) {
+      var contacto = el("p", "item-dato");
+      if (p.perfiles.email) contacto.appendChild(document.createTextNode(p.perfiles.email));
+      if (p.perfiles.whatsapp) {
+        if (p.perfiles.email) contacto.appendChild(document.createTextNode(" · "));
+        var url = enlaceWhatsApp(p.perfiles.whatsapp);
+        if (url) {
+          var a = el("a", "", p.perfiles.whatsapp);
+          a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+          contacto.appendChild(a);
+        } else {
+          contacto.appendChild(document.createTextNode(p.perfiles.whatsapp));
+        }
+      }
+      c.appendChild(contacto);
+    }
+    c.appendChild(el("pre", "item-detalle", p.detalle));
+    c.appendChild(el("p", "item-total", "Total: " + pesos(p.total)));
+
+    var suma = !!p.cliente_id && p.total >= compraMinima();
+    c.appendChild(el("p", "item-nota " + (suma ? "si" : "no"),
+      !p.cliente_id ? "Sin cuenta: no suma sello."
+        : suma ? "Suma 1 sello al entregarlo."
+        : "No llega al mínimo de " + pesos(compraMinima()) + ": no suma sello."));
+
+    var botones = el("div", "botones-par");
+    var bEnt = el("button", "btn btn-verde", "Entregado"); bEnt.type = "button";
+    var bCan = el("button", "btn btn-claro", "Cancelar pedido"); bCan.type = "button";
+    botones.appendChild(bCan); botones.appendChild(bEnt);
+    c.appendChild(botones);
+    var m = el("p", "item-msg"); m.setAttribute("role", "status");
+    c.appendChild(m);
+
+    function bloquear(si) { bEnt.disabled = si; bCan.disabled = si; }
+
+    bEnt.addEventListener("click", function () {
+      var texto = "¿Marcar " + p.codigo + " como entregado?" +
+        (suma ? "\nSe le suma 1 sello a " + nombreCliente(p.perfiles) + "." : "\nNo suma sello.");
+      if (!window.confirm(texto)) return;
+      bloquear(true); m.className = "item-msg"; m.textContent = "Guardando…";
+      rpc("entregar_pedido", { p_pedido: p.id }).then(function (res) {
+        var t = res && res.tarjeta;
+        var frase = p.codigo + " entregado. ";
+        if (res && res.resultado === "sello_sumado" && t) {
+          frase += "Sello sumado a " + nombreCliente(p.perfiles) + (t.tarjeta_completada
+            ? ": completó la tarjeta y arrancó una nueva."
+            : " (" + t.sellos + " de " + cantidadSellos() + ").");
+          if (t.premios_nuevos && t.premios_nuevos.length) frase += " ¡Ganó un premio! Lo ves en la pestaña Premios.";
+        } else if (res && res.resultado === "compra_menor_al_minimo") {
+          frase += "No llegó al mínimo: sin sello.";
+        } else {
+          frase += "Sin cuenta: sin sello.";
+        }
+        if (c.parentNode) c.parentNode.removeChild(c);
+        msg("estado-pedidos", frase);
+        cargarPedidos().then(function () { msg("estado-pedidos", frase); });
+        cargarPremios();
+      }).catch(function (e) {
+        var t2 = textoError(e); if (!t2) return;
+        m.className = "item-msg malo"; m.textContent = t2; bloquear(false);
+      });
+    });
+
+    bCan.addEventListener("click", function () {
+      if (!window.confirm("¿Cancelar el pedido " + p.codigo + "? No suma sello y sale de la lista.")) return;
+      bloquear(true); m.className = "item-msg"; m.textContent = "Guardando…";
+      rpc("cancelar_pedido", { p_pedido: p.id }).then(function () {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        cargarPedidos().then(function () { msg("estado-pedidos", p.codigo + " cancelado."); });
+      }).catch(function (e) {
+        var t2 = textoError(e); if (!t2) return;
+        m.className = "item-msg malo"; m.textContent = t2; bloquear(false);
+      });
+    });
+    return c;
+  }
+
+  /* ------------------------------ Premios ------------------------------ */
+  function cargarPremios() {
+    var lista = $("lista-premios"), canj = $("lista-canjeados");
+    if (sinFidelidad) { avisoSinFidelidad(lista); globo("globo-premios", 0); return Promise.resolve(); }
+    msg("estado-premios", "");
+    return Promise.all([
+      obtener("/rest/v1/premios?select=id,codigo,sello,premio,creado_en,cliente_id,perfiles(nombre,email,whatsapp)&estado=eq.disponible&order=creado_en.asc&limit=100"),
+      obtener("/rest/v1/premios?select=codigo,premio,canjeado_en,perfiles(nombre,email)&estado=eq.canjeado&order=canjeado_en.desc&limit=10")
+    ]).then(function (res) {
+      globo("globo-premios", res[0].length);
+      vaciar(lista);
+      if (!res[0].length) lista.appendChild(el("p", "vacio", "No hay premios esperando ser canjeados."));
+      res[0].forEach(function (pr) { lista.appendChild(tarjetaPremio(pr, true, cargarPremios)); });
+      vaciar(canj);
+      if (!res[1].length) canj.appendChild(el("li", "", "Todavía no se canjeó ninguno."));
+      res[1].forEach(function (pr) {
+        canj.appendChild(el("li", "", pr.codigo + " · " + pr.premio + " · " + nombreCliente(pr.perfiles) + " · " + textoFecha(pr.canjeado_en)));
+      });
+    }).catch(function (e) {
+      if (faltaInstalar(e)) { sinFidelidad = true; avisoSinFidelidad(lista); return; }
+      aviso("estado-premios", e);
+    });
+  }
+
+  // Tarjeta de un premio. conCliente: muestra a quién pertenece. despues: qué recargar tras canjear.
+  function tarjetaPremio(pr, conCliente, despues) {
+    var c = el("article", "item");
+    var cab = el("div", "item-cab");
+    cab.appendChild(el("span", "item-cod", pr.codigo));
+    cab.appendChild(el("span", "item-fecha", textoFecha(pr.creado_en)));
+    c.appendChild(cab);
+    c.appendChild(el("p", "item-premio", pr.premio));
+    c.appendChild(el("p", "item-dato", "Ganado en el sello " + pr.sello));
+    if (conCliente) {
+      c.appendChild(el("p", "item-cliente", nombreCliente(pr.perfiles)));
+      var datos = lineaContacto(pr.perfiles);
+      if (datos) c.appendChild(el("p", "item-dato", datos));
+    }
+    if (pr.estado === "canjeado") {
+      c.appendChild(el("p", "item-nota no", "Canjeado" + (pr.canjeado_en ? " el " + textoFecha(pr.canjeado_en) : "") + "."));
+      return c;
+    }
+    var b = el("button", "btn btn-verde btn-chico", "Canjeado"); b.type = "button";
+    var m = el("p", "item-msg"); m.setAttribute("role", "status");
+    c.appendChild(b); c.appendChild(m);
+    b.addEventListener("click", function () {
+      if (!window.confirm("¿Marcar " + pr.codigo + " (" + pr.premio + ") como canjeado?")) return;
+      b.disabled = true; m.className = "item-msg"; m.textContent = "Guardando…";
+      rpc("canjear_premio", { p_premio: pr.id }).then(function () { despues(); })
+        .catch(function (e) {
+          var t = textoError(e); if (!t) return;
+          m.className = "item-msg malo"; m.textContent = t; b.disabled = false;
+        });
+    });
+    return c;
+  }
+
+  /* ------------------------------ Clientes ------------------------------ */
+  var buscarTimer = null, buscarNro = 0;
+
+  function buscarClientes() {
+    var q = $("buscar").value.trim();
+    var lista = $("lista-clientes");
+    var nro = ++buscarNro;
+    if (sinFidelidad) { avisoSinFidelidad(lista); return; }
+    if (q.length < 2) { vaciar(lista); msg("estado-clientes", q ? "Escribí al menos 2 letras o números." : ""); return; }
+    msg("estado-clientes", "Buscando…");
+    rpc("buscar_clientes", { p_texto: q }).then(function (filas) {
+      if (nro !== buscarNro) return;      // llegó tarde: ya hay una búsqueda más nueva
+      msg("estado-clientes", "");
+      vaciar(lista);
+      if (!filas.length) { lista.appendChild(el("p", "vacio", "No encontramos clientes con ese dato.")); return; }
+      filas.forEach(function (cl) { lista.appendChild(tarjetaCliente(cl)); });
+    }).catch(function (e) {
+      if (nro !== buscarNro) return;
+      if (faltaInstalar(e)) { sinFidelidad = true; avisoSinFidelidad(lista); return; }
+      aviso("estado-clientes", e);
+    });
+  }
+
+  function tarjetaCliente(cl) {
+    var b = el("button", "item item-cliente-btn"); b.type = "button";
+    b.appendChild(el("span", "item-cliente", nombreCliente(cl)));
+    b.appendChild(el("span", "item-dato", lineaContacto(cl))).style.display = "block";
+    var resumen = "Sellos " + cl.sellos + " de " + cantidadSellos() +
+      (cl.premios_disponibles > 0 ? " · " + plural(Number(cl.premios_disponibles), "premio disponible", "premios disponibles") : "");
+    var r = el("span", "item-resumen", resumen); r.style.display = "block";
+    b.appendChild(r);
+    b.addEventListener("click", function () { abrirCliente({ id: cl.id, nombre: cl.nombre, email: cl.email, whatsapp: cl.whatsapp }); });
+    return b;
+  }
+
+  function abrirCliente(cl) {
+    clienteActual = cl;
+    $("clientes-busqueda").hidden = true;
+    $("cliente-detalle").hidden = false;
+    $("det-nombre").textContent = nombreCliente(cl);
+    $("det-datos").textContent = lineaContacto(cl);
+    $("det-nota").value = "";
+    msg("estado-detalle", "");
+    cargarDetalle();
+    window.scrollTo(0, 0);
+  }
+
+  function cerrarCliente() {
+    clienteActual = null;
+    $("cliente-detalle").hidden = true;
+    $("clientes-busqueda").hidden = false;
+    buscarClientes();      // refresca los números de la lista
+  }
+
+  function cargarDetalle() {
+    var cl = clienteActual; if (!cl) return Promise.resolve();
+    var id = encodeURIComponent(cl.id);
+    return Promise.all([
+      obtener("/rest/v1/tarjetas?select=numero,sellos&cliente_id=eq." + id + "&completa=eq.false"),
+      obtener("/rest/v1/tarjetas?select=numero&cliente_id=eq." + id + "&completa=eq.true"),
+      obtener("/rest/v1/premios?select=id,codigo,sello,premio,estado,creado_en,canjeado_en&cliente_id=eq." + id + "&order=creado_en.desc&limit=30"),
+      obtener("/rest/v1/movimientos_sellos?select=delta,motivo,nota,admin_email,creado_en&cliente_id=eq." + id + "&order=creado_en.desc&limit=15")
+    ]).then(function (res) {
+      if (clienteActual !== cl) return;
+      var t = res[0][0] || null, sellos = t ? t.sellos : 0;
+      pintarSellosMini(sellos);
+      $("det-cuenta").textContent = "Sellos: " + sellos + " de " + cantidadSellos() +
+        (t ? " · Tarjeta Nº " + t.numero : " · todavía no tiene tarjeta (se crea con el primer sello)") +
+        " · Tarjetas completas: " + res[1].length;
+
+      var lp = $("det-premios"); vaciar(lp);
+      if (!res[2].length) lp.appendChild(el("p", "vacio", "Todavía no ganó premios."));
+      res[2].forEach(function (pr) { lp.appendChild(tarjetaPremio(pr, false, cargarDetalle)); });
+
+      var lm = $("det-movs"); vaciar(lm);
+      if (!res[3].length) lm.appendChild(el("li", "", "Sin movimientos."));
+      res[3].forEach(function (mv) {
+        var li = el("li");
+        li.appendChild(el("span", mv.delta > 0 ? "mas" : "menos", mv.delta > 0 ? "+1 " : "−1 "));
+        var motivo = mv.motivo === "pedido" ? "por pedido" : mv.motivo === "bienvenida" ? "sello de bienvenida" : "ajuste manual";
+        var txt = motivo + (mv.nota ? " (" + mv.nota + ")" : "") + " · " + textoFecha(mv.creado_en) + (mv.admin_email ? " · " + mv.admin_email : "");
+        li.appendChild(document.createTextNode(txt));
+        lm.appendChild(li);
+      });
+    }).catch(function (e) { aviso("estado-detalle", e); });
+  }
+
+  function pintarSellosMini(sellos) {
+    var cont = $("det-sellos"); vaciar(cont);
+    var total = Math.max(cantidadSellos(), sellos);
+    var premiosPorSello = {};
+    ((cfg && cfg.premios) || []).forEach(function (p) { premiosPorSello[p.sello] = p.premio; });
+    for (var i = 1; i <= total; i++) {
+      var s = el("span", "sello-mini" + (i <= sellos ? " lleno" : "") + (premiosPorSello[i] ? " premio" : ""), String(i));
+      if (premiosPorSello[i]) s.title = "Premio: " + premiosPorSello[i];
+      cont.appendChild(s);
+    }
+  }
+
+  function ajustarSellos(delta) {
+    if (!clienteActual) return;
+    var cl = clienteActual;
+    var bMas = $("btn-sumar"), bMenos = $("btn-restar");
+    if (delta < 0 && !window.confirm("¿Restar 1 sello a " + nombreCliente(cl) + "?")) return;
+    bMas.disabled = true; bMenos.disabled = true;
+    msg("estado-detalle", "Guardando…");
+    rpc("ajustar_sellos", { p_cliente: cl.id, p_delta: delta, p_nota: $("det-nota").value.trim() || null })
+      .then(function (res) {
+        var frase;
+        if (!res || !res.movimientos) {
+          frase = delta < 0 ? "No había sellos para restar." : "No se pudo sumar.";
+        } else if (delta > 0) {
+          frase = res.sellos_actuales === 0
+            ? "Listo: completó la tarjeta y arrancó una nueva."
+            : "Listo: ahora tiene " + res.sellos_actuales + " de " + cantidadSellos() + ".";
+          if (res.premios_nuevos && res.premios_nuevos.length) frase += " ¡Ganó un premio!";
+        } else {
+          frase = "Listo: ahora tiene " + res.sellos_actuales + " de " + cantidadSellos() + ".";
+        }
+        $("det-nota").value = "";
+        msg("estado-detalle", frase);
+        if (res && res.premios_nuevos && res.premios_nuevos.length) cargarPremios();
+        if (clienteActual === cl) return cargarDetalle();
+      })
+      .catch(function (e) { aviso("estado-detalle", e); })
+      .then(function () { bMas.disabled = false; bMenos.disabled = false; });
+  }
+
+  /* ------------------------------ Ajustes: abrir/cerrar pedidos ------------------------------ */
   function pintarAjustes() {
     var abierto = ajustes.pedidos_abiertos;
     var sw = $("interruptor");
@@ -105,58 +516,66 @@
     $("email-sesion").textContent = sesion ? sesion.email : "";
   }
 
-  function estado(texto, malo) {
-    var e = $("estado");
-    e.textContent = texto || "";
-    e.classList.toggle("malo", !!malo);
-  }
-
-  function cargarPanel() {
-    mostrar("vista-cargando");
-    return api("/rest/v1/rpc/es_admin", { method: "POST", body: "{}" })
-      .then(function (r) { return r.ok ? r.json() : false; })
-      .then(function (esAdmin) {
-        if (esAdmin !== true) { $("email-sin-permiso").textContent = sesion.email; mostrar("vista-sin-permiso"); return null; }
-        return api("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,actualizado_en,actualizado_por&id=eq.1", { method: "GET" })
-          .then(function (r) { if (!r.ok) throw new Error("lectura"); return r.json(); })
-          .then(function (filas) {
-            if (!filas.length) throw new Error("vacia");
-            ajustes = filas[0];
-            estado("");
-            pintarAjustes();
-            mostrar("vista-panel");
-          });
-      })
-      .catch(function (e) {
-        if (e && e.message === "sesion") return;
-        mostrar("vista-login");
-        $("error-login").textContent = "No pudimos cargar el panel. Revisá tu conexión e intentá de nuevo.";
-      });
-  }
-
-  // Guarda cambios en la fila única de ajustes. Devuelve una promesa con la fila nueva.
-  function guardar(cambios) {
-    return api("/rest/v1/ajustes?id=eq.1", {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify(cambios)
-    }).then(function (r) {
-      if (!r.ok) throw new Error("http " + r.status);
-      return r.json();
-    }).then(function (filas) {
-      // Si la base rechaza el cambio por permisos, no da error: devuelve 0 filas.
-      if (!filas.length) throw new Error("permiso");
-      ajustes = filas[0];
+  function guardarAjustes(cambios) {
+    return modificar("/rest/v1/ajustes?id=eq.1", cambios).then(function (fila) {
+      ajustes = fila;
       pintarAjustes();
       return ajustes;
     });
   }
 
-  function errorGuardado(e) {
-    if (e && e.message === "sesion") return;
-    estado(e && e.message === "permiso"
-      ? "No se guardó: tu cuenta no tiene permiso para modificar."
-      : "No se pudo guardar. Revisá tu conexión e intentá de nuevo.", true);
+  /* ------------------------------ Ajustes: tarjeta de sellos ------------------------------ */
+  function filaPremio(sello, nombre) {
+    var f = el("div", "premio-fila");
+    var n = el("input"); n.type = "number"; n.inputMode = "numeric"; n.min = "1"; n.max = "30"; n.step = "1";
+    n.placeholder = "Sello"; n.value = sello === "" ? "" : String(sello); n.setAttribute("aria-label", "Número de sello");
+    var t = el("input"); t.type = "text"; t.maxLength = 80; t.placeholder = "Premio"; t.value = nombre || ""; t.setAttribute("aria-label", "Nombre del premio");
+    var q = el("button", "quitar", "✕"); q.type = "button"; q.setAttribute("aria-label", "Quitar este premio");
+    q.addEventListener("click", function () { if (f.parentNode) f.parentNode.removeChild(f); });
+    f.appendChild(n); f.appendChild(t); f.appendChild(q);
+    return f;
+  }
+
+  function pintarConfig() {
+    if (!cfg) {
+      $("btn-fidelidad").disabled = true;
+      $("btn-agregar-premio").disabled = true;
+      $("error-fidelidad").textContent = "Todavía no está instalada la tarjeta de sellos en Supabase (falta correr supabase/fidelidad.sql).";
+      return;
+    }
+    $("btn-fidelidad").disabled = false;
+    $("btn-agregar-premio").disabled = false;
+    $("error-fidelidad").textContent = "";
+    $("cfg-cantidad").value = String(cfg.cantidad_sellos);
+    $("cfg-minima").value = String(cfg.compra_minima);
+    $("cfg-bienvenida").checked = !!cfg.sello_bienvenida;
+    var cont = $("cfg-premios"); vaciar(cont);
+    (cfg.premios || []).slice().sort(function (a, b) { return a.sello - b.sello; })
+      .forEach(function (p) { cont.appendChild(filaPremio(p.sello, p.premio)); });
+    $("ultima-fidelidad").textContent = cfg.actualizado_en
+      ? "Última modificación: " + textoFecha(cfg.actualizado_en) + (cfg.actualizado_por ? " · " + cfg.actualizado_por : "")
+      : "";
+  }
+
+  // Lee y valida el formulario. Devuelve { datos } o { error }.
+  function leerConfig() {
+    var cant = $("cfg-cantidad").value.trim(), minima = $("cfg-minima").value.trim();
+    if (!/^\d+$/.test(cant) || +cant < 2 || +cant > 30) return { error: "La cantidad de sellos tiene que ser un número entre 2 y 30." };
+    if (!/^\d+$/.test(minima) || +minima > 10000000) return { error: "La compra mínima tiene que ser un número de pesos (0 o más)." };
+    var cantidad = +cant, premios = [], usados = {}, error = "";
+    Array.prototype.forEach.call($("cfg-premios").children, function (f) {
+      if (error) return;
+      var s = f.children[0].value.trim(), nombre = f.children[1].value.replace(/\s+/g, " ").trim();
+      if (!s && !nombre) return;             // fila vacía: se ignora
+      if (!/^\d+$/.test(s) || +s < 1 || +s > cantidad) { error = "Cada premio necesita un número de sello entre 1 y " + cantidad + "."; return; }
+      if (!nombre || nombre.length > 80) { error = "El premio del sello " + s + " necesita un nombre (hasta 80 letras)."; return; }
+      if (usados[+s]) { error = "Hay dos premios en el sello " + s + ": dejá uno solo."; return; }
+      usados[+s] = true;
+      premios.push({ sello: +s, premio: nombre });
+    });
+    if (error) return { error: error };
+    premios.sort(function (a, b) { return a.sello - b.sello; });
+    return { datos: { cantidad_sellos: cantidad, compra_minima: +minima, sello_bienvenida: $("cfg-bienvenida").checked, premios: premios } };
   }
 
   /* ------------------------------ Eventos ------------------------------ */
@@ -179,6 +598,35 @@
       .then(function () { btn.disabled = false; btn.textContent = "Entrar"; });
   });
 
+  // Pestañas (con flechas del teclado)
+  NOMBRES_TAB.forEach(function (n, i) {
+    var b = $("tab-" + n);
+    b.addEventListener("click", function () { irA(n); });
+    b.addEventListener("keydown", function (ev) {
+      var d = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return;
+      ev.preventDefault();
+      var sig = NOMBRES_TAB[(i + d + NOMBRES_TAB.length) % NOMBRES_TAB.length];
+      irA(sig); $("tab-" + sig).focus();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-accion="actualizar"]'), function (b) {
+    b.addEventListener("click", function () { if (b.dataset.que === "premios") cargarPremios(); else cargarPedidos(); });
+  });
+
+  // Si dejaron el panel abierto un rato en segundo plano, al volver se recarga la lista de pedidos.
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && sesion && !$("vista-panel").hidden && pestana === "pedidos" &&
+        Date.now() - ultimaCargaPedidos > 30000) cargarPedidos();
+  });
+
+  $("form-buscar").addEventListener("submit", function (ev) { ev.preventDefault(); clearTimeout(buscarTimer); buscarClientes(); });
+  $("buscar").addEventListener("input", function () { clearTimeout(buscarTimer); buscarTimer = setTimeout(buscarClientes, 350); });
+  $("btn-volver").addEventListener("click", cerrarCliente);
+  $("btn-sumar").addEventListener("click", function () { ajustarSellos(1); });
+  $("btn-restar").addEventListener("click", function () { ajustarSellos(-1); });
+
   $("interruptor").addEventListener("click", function () {
     var sw = $("interruptor");
     if (sw.disabled || !ajustes) return;
@@ -186,9 +634,9 @@
     if (!nuevo && !window.confirm("¿Cerrar los pedidos? Los clientes no van a poder pedir hasta que los vuelvas a abrir.")) return;
     sw.disabled = true;
     estado("Guardando…");
-    guardar({ pedidos_abiertos: nuevo })
+    guardarAjustes({ pedidos_abiertos: nuevo })
       .then(function () { estado(nuevo ? "Listo: los pedidos están ABIERTOS." : "Listo: los pedidos están CERRADOS."); })
-      .catch(errorGuardado)
+      .catch(function (e) { aviso("estado", e); })
       .then(function () { sw.disabled = false; });
   });
 
@@ -200,10 +648,39 @@
     if (!texto) { estado("El mensaje no puede estar vacío.", true); return; }
     btn.disabled = true;
     estado("Guardando…");
-    guardar({ mensaje_cerrado: texto })
+    guardarAjustes({ mensaje_cerrado: texto })
       .then(function () { $("mensaje").value = ajustes.mensaje_cerrado; $("contador").textContent = String($("mensaje").value.length); estado("Mensaje guardado."); })
-      .catch(errorGuardado)
+      .catch(function (e) { aviso("estado", e); })
       .then(function () { btn.disabled = false; });
+  });
+
+  $("btn-agregar-premio").addEventListener("click", function () {
+    var f = filaPremio("", "");
+    $("cfg-premios").appendChild(f);
+    f.children[0].focus();
+  });
+
+  $("form-fidelidad").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!cfg) return;
+    var err = $("error-fidelidad"), btn = $("btn-fidelidad");
+    err.textContent = ""; msg("estado-fidelidad", "");
+    var r = leerConfig();
+    if (r.error) { err.textContent = r.error; return; }
+    btn.disabled = true;
+    msg("estado-fidelidad", "Guardando…");
+    modificar("/rest/v1/fidelidad_config?id=eq.1", r.datos)
+      .then(function (fila) {
+        cfg = fila;
+        pintarConfig();
+        textoAyudaPedidos();
+        msg("estado-fidelidad", "Tarjeta de sellos guardada.");
+      })
+      .catch(function (e) {
+        var t = textoError(e);
+        if (t) { msg("estado-fidelidad", ""); err.textContent = t; }
+      })
+      .then(function () { btn.disabled = !cfg; });
   });
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-accion="salir"]'), function (b) {
@@ -211,11 +688,54 @@
       var token = sesion && sesion.access_token;
       if (token) fetch(BASE + "/auth/v1/logout", { method: "POST", headers: cabeceras(token) }).catch(function () { /* da igual */ });
       borrarSesion();
-      ajustes = null;
+      ajustes = null; cfg = null; clienteActual = null; sinFidelidad = false;
       $("error-login").textContent = "";
+      $("buscar").value = ""; vaciar($("lista-clientes")); vaciar($("lista-pedidos")); vaciar($("lista-premios"));
+      $("cliente-detalle").hidden = true; $("clientes-busqueda").hidden = false;
       mostrar("vista-login");
     });
   });
+
+  /* ------------------------------ Carga del panel ------------------------------ */
+  function cargarConfig() {
+    return obtener("/rest/v1/fidelidad_config?select=cantidad_sellos,compra_minima,sello_bienvenida,premios,actualizado_en,actualizado_por&id=eq.1")
+      .then(function (filas) { sinFidelidad = !filas.length; return filas[0] || null; })
+      .catch(function (e) {
+        if (e && e.message === "sesion") throw e;
+        // Si todavía no se corrió fidelidad.sql, el panel sigue sirviendo para abrir y cerrar pedidos.
+        if (faltaInstalar(e)) { sinFidelidad = true; return null; }
+        throw e;
+      });
+  }
+
+  function cargarPanel() {
+    mostrar("vista-cargando");
+    sinFidelidad = false;
+    return api("/rest/v1/rpc/es_admin", { method: "POST", body: "{}" })
+      .then(function (r) { return r.ok ? r.json() : false; })
+      .then(function (esAdmin) {
+        if (esAdmin !== true) { $("email-sin-permiso").textContent = sesion.email; mostrar("vista-sin-permiso"); return null; }
+        return Promise.all([
+          obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,actualizado_en,actualizado_por&id=eq.1"),
+          cargarConfig()
+        ]).then(function (res) {
+          if (!res[0].length) throw new Error("vacia");
+          ajustes = res[0][0];
+          cfg = res[1];
+          estado("");
+          pintarAjustes();
+          pintarConfig();
+          mostrar("vista-panel");
+          irA("pedidos");
+          cargarPremios();       // para el numerito de la pestaña Premios
+        });
+      })
+      .catch(function (e) {
+        if (e && e.message === "sesion") return;
+        mostrar("vista-login");
+        $("error-login").textContent = "No pudimos cargar el panel. Revisá tu conexión e intentá de nuevo.";
+      });
+  }
 
   /* ------------------------------ Inicio ------------------------------ */
   // https siempre; http solo para pruebas en la propia computadora (localhost).

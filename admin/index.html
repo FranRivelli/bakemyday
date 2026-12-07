@@ -20,7 +20,7 @@
       <img src="/img/logo-sm.png" width="52" height="52" alt="" class="panel-logo">
       <div>
         <h1>Bake My Day</h1>
-        <p class="panel-sub">Panel de pedidos</p>
+        <p class="panel-sub">Panel de administración</p>
       </div>
     </header>
 
@@ -57,28 +57,118 @@
 
     <!-- Panel -->
     <div id="vista-panel" hidden>
-      <section class="tarjeta">
-        <h2 class="visualmente-oculto">Estado de los pedidos</h2>
-        <button type="button" id="interruptor" class="interruptor" role="switch" aria-checked="true" aria-labelledby="interruptor-texto">
-          <span class="interruptor-pista" aria-hidden="true"><span class="interruptor-perilla"></span></span>
-          <span class="interruptor-etiquetas">
-            <strong id="interruptor-texto">Pedidos abiertos</strong>
-            <span id="interruptor-detalle">Los clientes pueden pedir.</span>
-          </span>
-        </button>
-        <p class="estado" id="estado" role="status" aria-live="polite"></p>
+      <nav class="pestanas" role="tablist" aria-label="Secciones del panel">
+        <button type="button" role="tab" id="tab-pedidos" class="pestana" aria-selected="true" aria-controls="seccion-pedidos" data-tab="pedidos">Pedidos <span class="globo" id="globo-pedidos" hidden></span></button>
+        <button type="button" role="tab" id="tab-clientes" class="pestana" aria-selected="false" aria-controls="seccion-clientes" data-tab="clientes" tabindex="-1">Clientes</button>
+        <button type="button" role="tab" id="tab-premios" class="pestana" aria-selected="false" aria-controls="seccion-premios" data-tab="premios" tabindex="-1">Premios <span class="globo" id="globo-premios" hidden></span></button>
+        <button type="button" role="tab" id="tab-ajustes" class="pestana" aria-selected="false" aria-controls="seccion-ajustes" data-tab="ajustes" tabindex="-1">Ajustes</button>
+      </nav>
+
+      <!-- Pedidos pendientes -->
+      <section id="seccion-pedidos" role="tabpanel" aria-labelledby="tab-pedidos">
+        <div class="fila-titulo">
+          <h2 class="titulo-seccion">Pedidos pendientes</h2>
+          <button type="button" class="enlace" data-accion="actualizar" data-que="pedidos">Actualizar</button>
+        </div>
+        <p class="ayuda" id="ayuda-pedidos"></p>
+        <p class="estado" id="estado-pedidos" role="status" aria-live="polite"></p>
+        <div id="lista-pedidos" class="lista"></div>
       </section>
 
-      <section class="tarjeta">
-        <h2>Mensaje cuando están cerrados</h2>
-        <p class="ayuda">Es el texto que ven los clientes en el aviso de arriba de la página.</p>
-        <label for="mensaje" class="visualmente-oculto">Mensaje</label>
-        <textarea id="mensaje" rows="3" maxlength="200"></textarea>
-        <p class="contador"><span id="contador">0</span>/200</p>
-        <button type="button" class="btn" id="btn-mensaje">Guardar mensaje</button>
+      <!-- Clientes y sellos -->
+      <section id="seccion-clientes" role="tabpanel" aria-labelledby="tab-clientes" hidden>
+        <div id="clientes-busqueda">
+          <h2 class="titulo-seccion">Clientes</h2>
+          <form id="form-buscar" novalidate>
+            <label for="buscar" class="visualmente-oculto">Buscar cliente</label>
+            <input id="buscar" type="search" placeholder="Nombre, email o WhatsApp" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80">
+          </form>
+          <p class="estado" id="estado-clientes" role="status" aria-live="polite"></p>
+          <div id="lista-clientes" class="lista"></div>
+        </div>
+        <div id="cliente-detalle" hidden>
+          <button type="button" class="enlace volver" id="btn-volver">&larr; Volver a la búsqueda</button>
+          <div class="tarjeta">
+            <h2 id="det-nombre" class="det-nombre"></h2>
+            <p class="det-datos" id="det-datos"></p>
+            <div id="det-sellos" class="sellos-mini" aria-hidden="true"></div>
+            <p class="det-cuenta" id="det-cuenta"></p>
+            <label for="det-nota">Nota (opcional)</label>
+            <input id="det-nota" type="text" maxlength="200" placeholder="Ej.: pedido por WhatsApp">
+            <div class="botones-par">
+              <button type="button" class="btn btn-claro" id="btn-restar">&minus; 1 sello</button>
+              <button type="button" class="btn" id="btn-sumar">+ 1 sello</button>
+            </div>
+            <p class="estado" id="estado-detalle" role="status" aria-live="polite"></p>
+          </div>
+          <h3 class="subtitulo">Premios del cliente</h3>
+          <div id="det-premios" class="lista"></div>
+          <h3 class="subtitulo">Últimos movimientos</h3>
+          <ul id="det-movs" class="movs"></ul>
+        </div>
       </section>
 
-      <p class="ultima" id="ultima"></p>
+      <!-- Premios -->
+      <section id="seccion-premios" role="tabpanel" aria-labelledby="tab-premios" hidden>
+        <div class="fila-titulo">
+          <h2 class="titulo-seccion">Premios disponibles</h2>
+          <button type="button" class="enlace" data-accion="actualizar" data-que="premios">Actualizar</button>
+        </div>
+        <p class="ayuda">Cuando el cliente retira su premio, tocá "Canjeado".</p>
+        <p class="estado" id="estado-premios" role="status" aria-live="polite"></p>
+        <div id="lista-premios" class="lista"></div>
+        <details class="canjeados">
+          <summary>Últimos canjeados</summary>
+          <ul id="lista-canjeados" class="movs"></ul>
+        </details>
+      </section>
+
+      <!-- Ajustes -->
+      <section id="seccion-ajustes" role="tabpanel" aria-labelledby="tab-ajustes" hidden>
+        <div class="tarjeta">
+          <h2 class="visualmente-oculto">Estado de los pedidos</h2>
+          <button type="button" id="interruptor" class="interruptor" role="switch" aria-checked="true" aria-labelledby="interruptor-texto">
+            <span class="interruptor-pista" aria-hidden="true"><span class="interruptor-perilla"></span></span>
+            <span class="interruptor-etiquetas">
+              <strong id="interruptor-texto">Pedidos abiertos</strong>
+              <span id="interruptor-detalle">Los clientes pueden pedir.</span>
+            </span>
+          </button>
+          <p class="estado" id="estado" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="tarjeta">
+          <h2>Mensaje cuando están cerrados</h2>
+          <p class="ayuda">Es el texto que ven los clientes en el aviso de arriba de la página.</p>
+          <label for="mensaje" class="visualmente-oculto">Mensaje</label>
+          <textarea id="mensaje" rows="3" maxlength="200"></textarea>
+          <p class="contador"><span id="contador">0</span>/200</p>
+          <button type="button" class="btn" id="btn-mensaje">Guardar mensaje</button>
+        </div>
+
+        <form class="tarjeta" id="form-fidelidad" novalidate>
+          <h2>Tarjeta de sellos</h2>
+          <p class="ayuda">Los cambios valen desde ahora: no modifican los sellos que ya tienen los clientes.</p>
+          <label for="cfg-cantidad">Cantidad de sellos de la tarjeta (2 a 30)</label>
+          <input id="cfg-cantidad" type="number" inputmode="numeric" min="2" max="30" step="1">
+          <label for="cfg-minima">Compra mínima para ganar un sello ($)</label>
+          <input id="cfg-minima" type="number" inputmode="numeric" min="0" step="1">
+          <label class="casilla" for="cfg-bienvenida">
+            <input id="cfg-bienvenida" type="checkbox">
+            <span>Regalar 1 sello de bienvenida al crear la cuenta</span>
+          </label>
+          <h3 class="subtitulo">Premios</h3>
+          <p class="ayuda">En qué sello se gana cada premio. Podés tener los que quieras, uno por sello.</p>
+          <div id="cfg-premios" class="premios-cfg"></div>
+          <button type="button" class="btn btn-claro" id="btn-agregar-premio">+ Agregar premio</button>
+          <p class="error" id="error-fidelidad" role="alert"></p>
+          <button type="submit" class="btn" id="btn-fidelidad">Guardar tarjeta de sellos</button>
+          <p class="estado" id="estado-fidelidad" role="status" aria-live="polite"></p>
+          <p class="ultima izq" id="ultima-fidelidad"></p>
+        </form>
+
+        <p class="ultima" id="ultima"></p>
+      </section>
 
       <div class="pie-panel">
         <a href="/" class="enlace" target="_blank" rel="noopener">Ver la página</a>
