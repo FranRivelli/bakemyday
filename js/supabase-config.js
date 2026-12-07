@@ -16,6 +16,6 @@
    ========================================================================== */
 
 const SUPABASE_CONFIG = {
-  url: "",       // ejemplo: "https://abcdefghijkl.supabase.co"
-  anonKey: ""    // ejemplo: "eyJhbGciOi..." o "sb_publishable_..."
+  url: "https://mbuycwfuhjiiazcqhary.supabase.co",
+  anonKey: "sb_publishable_AJY8x_CKdRQ-79F5oGLdDg_S62_er_R"   // clave PÚBLICA (publishable), segura de publicar
 };
