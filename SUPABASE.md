@@ -112,6 +112,8 @@ Pasos:
 
 La contraseña SMTP es un secreto: se pega **solo en Supabase**, nunca en el código.
 
+⚠️ **Las claves SMTP de Brevo caducan** al año y también si pasan **90 días sin usarse**. Si un cliente dice que no le llega el mail de confirmación y todo lo demás está bien, lo primero que hay que hacer es generar una clave nueva en Brevo (**SMTP & API** → **Generar una nueva clave SMTP**) y pegarla en Supabase (**Authentication → Emails → SMTP Settings → Password**).
+
 **Textos en español (opcional pero recomendado):** en **Authentication** → **Emails** → **Templates** editá *Confirm signup* y *Reset password*. Dejá siempre el enlace `{{ .ConfirmationURL }}`. Por ejemplo, para confirmar la cuenta:
 
 - **Asunto:** `Confirmá tu cuenta de Bake My Day`
@@ -180,10 +182,14 @@ Entrá escribiendo `https://bakemyday-cba.vercel.app/admin` (no hay ningún enla
 
 Los clientes lo piden por WhatsApp desde el link que tiene "Mi tarjeta". Para hacerlo:
 
-1. **Authentication** → **Users** → buscá el email → **⋯** → **Delete user**.
+1. En `/admin` → **Clientes** → abrí al cliente → al final de la ficha, **Borrar la cuenta de este cliente**. Te pide escribir `BORRAR` para confirmar.
 2. Se borran su perfil, su tarjeta, sus sellos y sus premios. Sus pedidos **quedan guardados pero anónimos**, sin ningún dato personal asociado a una cuenta.
 
-⚠️ No borres a las cuentas de admin por error.
+El botón no deja borrar cuentas de admin ni la tuya. Si hace falta, también se puede borrar desde Supabase: **Authentication** → **Users** → buscá el email → **⋯** → **Delete user**.
+
+> Si el botón dice "Falta actualizar la base de datos", corré otra vez [`supabase/fidelidad.sql`](supabase/fidelidad.sql) completo en el SQL Editor (se puede volver a correr sin perder datos) o solo la función `borrar_cliente` que está cerca del final de la sección de funciones.
+
+⚠️ No borres a las cuentas de admin por error desde Supabase.
 
 ---
 

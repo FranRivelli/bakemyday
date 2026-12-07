@@ -376,6 +376,7 @@
   /* ------------------------------ Clientes ------------------------------ */
   var buscarTimer = null, buscarNro = 0;
   var LIMITE_CLIENTES = 100;      // el mismo número que el límite de buscar_clientes en el SQL
+  var avisoLista = "";            // mensaje que se muestra arriba de la lista una vez (por ejemplo, "Se borró la cuenta…")
 
   function buscarClientes() {
     var q = $("buscar").value.trim();
@@ -388,13 +389,15 @@
     rpc("buscar_clientes", { p_texto: q }).then(function (filas) {
       if (nro !== buscarNro) return;      // llegó tarde: ya hay una búsqueda más nueva
       vaciar(lista);
+      var previo = avisoLista ? avisoLista + " " : "";
+      avisoLista = "";
       if (!filas.length) {
-        msg("estado-clientes", "");
+        msg("estado-clientes", previo.trim());
         lista.appendChild(el("p", "vacio", q ? "No encontramos clientes con ese dato." : "Todavía no hay clientes con cuenta."));
         return;
       }
-      msg("estado-clientes", q ? "" :
-        plural(filas.length, "cliente", "clientes") + (filas.length >= LIMITE_CLIENTES ? " (los más recientes: usá el buscador para encontrar a otro)" : ""));
+      msg("estado-clientes", previo + (q ? "" :
+        plural(filas.length, "cliente", "clientes") + (filas.length >= LIMITE_CLIENTES ? " (los más recientes: usá el buscador para encontrar a otro)" : "")));
       filas.forEach(function (cl) { lista.appendChild(tarjetaCliente(cl)); });
     }).catch(function (e) {
       if (nro !== buscarNro) return;
@@ -423,6 +426,7 @@
     $("det-datos").textContent = lineaContacto(cl);
     $("det-nota").value = "";
     msg("estado-detalle", "");
+    msg("estado-borrar", "");
     cargarDetalle();
     window.scrollTo(0, 0);
   }
@@ -506,6 +510,32 @@
       })
       .catch(function (e) { aviso("estado-detalle", e); })
       .then(function () { bMas.disabled = false; bMenos.disabled = false; });
+  }
+
+  // Borra la cuenta del cliente abierto (a pedido suyo). Pide escribir BORRAR para evitar toques sin querer.
+  function borrarCliente() {
+    if (!clienteActual) return;
+    var cl = clienteActual, nombre = nombreCliente(cl);
+    var resp = window.prompt(
+      "Vas a borrar la cuenta de " + nombre + ".\n\n" +
+      "Se borran su tarjeta, sus sellos y sus premios. No se puede deshacer.\n\n" +
+      "Para confirmar, escribí BORRAR:");
+    if (resp === null) return;
+    if (resp.trim().toUpperCase() !== "BORRAR") { msg("estado-borrar", "No se borró nada: no escribiste BORRAR.", true); return; }
+    var b = $("btn-borrar");
+    b.disabled = true;
+    msg("estado-borrar", "Borrando…");
+    rpc("borrar_cliente", { p_cliente: cl.id })
+      .then(function (res) {
+        if (!res || !res.borrado) throw new Error("fallo");
+        avisoLista = "Se borró la cuenta de " + nombre + ".";
+        cerrarCliente();
+      })
+      .catch(function (e) {
+        if (faltaInstalar(e)) { msg("estado-borrar", "Falta actualizar la base de datos (la función borrar_cliente). Mirá SUPABASE.md.", true); return; }
+        aviso("estado-borrar", e);
+      })
+      .then(function () { b.disabled = false; });
   }
 
   /* ------------------------------ Ajustes: abrir/cerrar pedidos ------------------------------ */
@@ -634,6 +664,7 @@
   $("btn-volver").addEventListener("click", cerrarCliente);
   $("btn-sumar").addEventListener("click", function () { ajustarSellos(1); });
   $("btn-restar").addEventListener("click", function () { ajustarSellos(-1); });
+  $("btn-borrar").addEventListener("click", borrarCliente);
 
   $("interruptor").addEventListener("click", function () {
     var sw = $("interruptor");

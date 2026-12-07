@@ -598,6 +598,43 @@ begin
 end;
 $$;
 
+-- Admin: borrar la cuenta de un cliente (la pidió él/ella). Se borran su perfil, tarjeta, sellos
+-- y premios; sus pedidos quedan guardados pero anónimos (cliente_id queda en null).
+-- No deja borrar cuentas de admin ni la propia. Corre como dueño de la base: por eso hace
+-- falta que SOLO la pueda ejecutar un admin (se comprueba acá adentro).
+create or replace function public.borrar_cliente(p_cliente uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  mail text;
+begin
+  if not public.es_admin() then
+    raise exception 'sin permiso';
+  end if;
+  if p_cliente is null then
+    raise exception 'Falta indicar el cliente.';
+  end if;
+  if p_cliente = auth.uid() then
+    raise exception 'No podés borrar tu propia cuenta desde acá.';
+  end if;
+  select lower(u.email) into mail from auth.users u where u.id = p_cliente;
+  if not found then
+    raise exception 'No encontramos esa cuenta (quizás ya se borró).';
+  end if;
+  if exists (select 1 from public.admins a where a.email = mail) then
+    raise exception 'Esa cuenta es de un admin: no se puede borrar desde acá.';
+  end if;
+  delete from auth.users where id = p_cliente;
+  return jsonb_build_object('borrado', true);
+end;
+$$;
+
+revoke all on function public.borrar_cliente(uuid) from public, anon;
+grant execute on function public.borrar_cliente(uuid) to authenticated;
+
 revoke all on function public.completar_perfil(text, text) from public, anon;
 revoke all on function public.entregar_pedido(uuid) from public, anon;
 revoke all on function public.cancelar_pedido(uuid) from public, anon;

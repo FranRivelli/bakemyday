@@ -105,6 +105,8 @@ input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:fo
 .lista { display: flex; flex-direction: column; gap: .8rem; }
 .vacio { margin: .5rem 0; padding: 1rem; text-align: center; color: var(--choco-suave); background: #fff; border: 2px dashed var(--kraft); border-radius: 14px; }
 .volver { padding-left: 0; }
+.zona-borrar { margin-top: 2rem; padding-top: 1rem; border-top: 1px dashed var(--kraft, #C9A57B); }
+.zona-borrar .btn { margin-top: .4rem; }
 
 .item { background: #fff; border: 2px solid var(--kraft); border-radius: 14px; padding: .9rem; }
 .item-cab { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
