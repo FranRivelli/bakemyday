@@ -790,6 +790,7 @@
     // Tarjeta de ejemplo: 2 sellos puestos y los casilleros de premio resaltados.
     var grilla = $("#promo-sellos"); grilla.textContent = "";
     var total = Math.max(2, Math.min(Number(cfg.cantidad_sellos) || 10, 20));
+    grilla.style.setProperty("--cols", String(BMD_CUENTA.columnas ? BMD_CUENTA.columnas(total) : 5));
     var sello = {}; premios.forEach(function (p) { sello[p.sello] = true; });
     var giros = ["-6deg", "5deg"];
     for (var i = 1; i <= total; i++) {

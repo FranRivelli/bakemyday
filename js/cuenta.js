@@ -123,6 +123,19 @@
     }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
 
+  // Cuántos sellos van por fila en la tarjeta para que las filas queden parejas (máx. 5 por fila):
+  // 6 → 3+3, 8 → 4+4, 9 → 3+3+3, 10 → 5+5. Si no hay forma exacta (7, 11, 13…) se reparten lo más parejo posible
+  // y la última fila queda más corta, centrada.
+  function columnasTarjeta(n) {
+    n = Math.max(1, Math.floor(n) || 1);
+    if (n <= 5) return n;
+    var filasMin = Math.ceil(n / 5);
+    for (var c = 5; c >= 3; c--) {
+      if (n % c === 0 && n / c <= filasMin + 1) return c;
+    }
+    return Math.ceil(n / filasMin);
+  }
+
   /* ------------------------------ Autenticación ------------------------------ */
   function destino(ruta) { return location.origin + (ruta || "/mi-tarjeta/"); }
 
@@ -204,7 +217,7 @@
   window.BMD_CUENTA = {
     configurado: CONFIGURADO,
     sesion: function () { return sesion ? { email: sesion.email, id: sesion.id } : null; },
-    api: api, obtener: obtener, rpc: rpc, insertar: insertar, obtenerPublico: obtenerPublico, pedidoInvitado: pedidoInvitado,
+    api: api, obtener: obtener, rpc: rpc, insertar: insertar, obtenerPublico: obtenerPublico, pedidoInvitado: pedidoInvitado, columnas: columnasTarjeta,
     registrar: registrar, entrar: entrar, salir: salir, reenviarConfirmacion: reenviarConfirmacion,
     recuperarClave: recuperarClave, cambiarClave: cambiarClave, urlGoogle: urlGoogle,
     procesarRetorno: procesarRetorno

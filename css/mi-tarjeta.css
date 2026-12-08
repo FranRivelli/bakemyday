@@ -110,7 +110,12 @@ input:focus-visible, .btn:focus-visible, .enlace:focus-visible, .selector-op:foc
 .tk-titulo { margin: 0; font: 700 2.1rem/1 var(--font-titulo); color: var(--rojo-sello); }
 .tk-sub { margin: .15rem 0 0; font: 600 .9rem var(--font-texto); color: var(--choco); }
 .tk-logo { border-radius: 50%; box-shadow: 0 1px 4px rgba(34, 21, 9, .35); flex: none; }
-.tk-sellos { display: grid; grid-template-columns: repeat(5, 1fr); gap: .55rem; margin: 1rem 0 .7rem; }
+.tk-sellos {
+  --gap: .55rem; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); margin: 1rem auto .7rem;
+  max-width: calc(var(--cols, 5) * 4.2rem + (var(--cols, 5) - 1) * var(--gap));   /* con pocas columnas, los sellos no se agrandan */
+}
+/* Filas parejas: js/mi-tarjeta.js pone --cols (sellos por fila); la última fila, si es más corta, queda centrada */
+.tk-sellos > .slot { flex: 0 0 auto; width: calc((100% - (var(--cols, 5) - 1) * var(--gap)) / var(--cols, 5)); }
 
 .slot {
   position: relative; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -168,7 +173,7 @@ input:focus-visible, .btn:focus-visible, .enlace:focus-visible, .selector-op:foc
 .dato span { color: var(--choco-suave); flex: none; }
 .dato strong { text-align: right; overflow-wrap: anywhere; font-weight: 500; }
 
-@media (max-width: 340px) { .tk-sellos { gap: .35rem; } .cab-volver { font-size: .8rem; } }
+@media (max-width: 340px) { .tk-sellos { --gap: .35rem; } .cab-volver { font-size: .8rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .slot-lleno.nuevo { animation: sellar .5s ease-out; }
   @keyframes sellar { from { transform: scale(1.6) rotate(-12deg); opacity: 0; } to { transform: scale(1) rotate(var(--giro, 0deg)); opacity: 1; } }

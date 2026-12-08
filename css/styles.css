@@ -198,7 +198,12 @@ a { color: var(--rojo); }
 }
 .promo-tk-borde { border: 2px dashed rgba(246, 232, 201, .95); border-radius: 10px; padding: .6rem .65rem .75rem; }
 .promo-tk-titulo { margin: 0 0 .55rem; font: 700 1.7rem/1 var(--font-titulo); color: #A8322D; }
-.promo-tk-sellos { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.promo-tk-sellos {
+  --gap: .4rem; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap);
+  max-width: calc(var(--cols, 5) * 2.9rem + (var(--cols, 5) - 1) * var(--gap)); margin-inline: auto;   /* con pocas columnas, los sellos no se agrandan */
+}
+/* Filas parejas: js/app.js pone --cols (sellos por fila); la última fila, si es más corta, queda centrada */
+.promo-tk-sellos > .promo-slot { flex: 0 0 auto; width: calc((100% - (var(--cols, 5) - 1) * var(--gap)) / var(--cols, 5)); }
 .promo-slot {
   position: relative; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   border: 2px dashed rgba(34, 21, 9, .35); background: rgba(246, 232, 201, .45); color: rgba(34, 21, 9, .5);

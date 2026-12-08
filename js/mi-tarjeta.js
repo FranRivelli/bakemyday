@@ -136,6 +136,7 @@
     // La tarjeta
     $("tk-numero").textContent = "Nº " + numero;
     var grilla = $("tk-sellos"); vaciar(grilla);
+    grilla.style.setProperty("--cols", String(C.columnas ? C.columnas(total) : 5));
     grilla.setAttribute("aria-label", sellos + " de " + cfg.cantidad_sellos + " sellos" +
       (activa ? "" : ", todavía sin sellos"));
     for (var i = 1; i <= total; i++) {
