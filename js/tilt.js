@@ -14,7 +14,7 @@
   var TOQUE_MS = 280;        // un toque más corto que esto cuenta como "toque corto"
   var TOLERANCIA_PX = 10;    // si el dedo se mueve más que esto, es un scroll y no un toque
   var SALTO_MS = 520;        // duración del salto con un toque corto
-  var MAX_SCROLL = 10;       // grados de inclinación según el scroll
+  var MAX_SCROLL = 24;       // grados de inclinación según el scroll
 
   function conMouse() {
     return !!window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -120,7 +120,7 @@
           var p = ((r.top + r.height / 2) - alto / 2) / (alto / 2 + r.height / 2);
           p = Math.max(-1, Math.min(1, p));
           tarjeta.style.setProperty("--sx", (p * MAX_SCROLL).toFixed(2) + "deg");
-          tarjeta.style.setProperty("--sy", (-Math.sin(p * Math.PI) * MAX_SCROLL * 0.7).toFixed(2) + "deg");
+          tarjeta.style.setProperty("--sy", (-Math.sin(p * Math.PI) * MAX_SCROLL * 0.8).toFixed(2) + "deg");
           tarjeta.style.setProperty("--mx", (50 - p * 30).toFixed(1) + "%");
           tarjeta.style.setProperty("--my", (50 + p * 40).toFixed(1) + "%");
         };

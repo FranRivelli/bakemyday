@@ -26,7 +26,7 @@
   transform: var(--reposo, none) rotateX(var(--sx, 0deg)) rotateY(var(--sy, 0deg));
   transition: transform .18s ease-out, box-shadow .3s;
 }
-.escena-3d.por-scroll .tarjeta-3d::after { opacity: .6; }
+.escena-3d.por-scroll .tarjeta-3d::after { opacity: .85; }
 
 .escena-3d.activa .tarjeta-3d {
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05);
