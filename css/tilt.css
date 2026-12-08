@@ -3,7 +3,9 @@
    y no si la persona pidió menos animaciones).
    Uso: <div class="escena-3d"><div class="tarjeta-3d"> ... </div></div> */
 
-.escena-3d { perspective: 900px; position: relative; z-index: 1; }
+.escena-3d { perspective: 900px; position: relative; z-index: 1; -webkit-tap-highlight-color: transparent; }
+/* Que mantener el dedo apretado no seleccione el texto ni abra el menú del navegador */
+.tarjeta-3d { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .escena-3d.activa { z-index: 20; }
 
 .tarjeta-3d {
