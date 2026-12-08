@@ -569,9 +569,26 @@
     n.placeholder = "Sello"; n.value = sello === "" ? "" : String(sello); n.setAttribute("aria-label", "Número de sello");
     var t = el("input"); t.type = "text"; t.maxLength = 80; t.placeholder = "Premio"; t.value = nombre || ""; t.setAttribute("aria-label", "Nombre del premio");
     var q = el("button", "quitar", "✕"); q.type = "button"; q.setAttribute("aria-label", "Quitar este premio");
-    q.addEventListener("click", function () { if (f.parentNode) f.parentNode.removeChild(f); });
+    q.addEventListener("click", function () { if (f.parentNode) f.parentNode.removeChild(f); revisarCantidad(); });
     f.appendChild(n); f.appendChild(t); f.appendChild(q);
     return f;
+  }
+
+  // La tarjeta que ve el cliente tiene tantos casilleros como "Cantidad de sellos de la tarjeta", sin importar los premios.
+  // Si el último premio está antes del final (por ejemplo premios en el 3 y el 6 con 10 casilleros), se avisa y se ofrece ajustarla.
+  function revisarCantidad() {
+    var cant = parseInt($("cfg-cantidad").value, 10), ultimo = 0;
+    Array.prototype.forEach.call($("cfg-premios").children, function (f) {
+      var n = parseInt(f.children[0].value, 10);
+      if (n > ultimo && n <= 30) ultimo = n;
+    });
+    var caja = $("aviso-cantidad");
+    if (!cant || ultimo < 2 || cant <= ultimo) { caja.hidden = true; return; }
+    $("aviso-cantidad-texto").textContent = "Ojo: tu último premio es en el sello " + ultimo + ", pero la tarjeta tiene " + cant +
+      " casilleros. Los clientes la van a ver de " + cant + " sellos, y la tarjeta nueva arranca recién al llegar al " + cant + ".";
+    $("btn-ajustar-cantidad").textContent = "Dejar la tarjeta en " + ultimo + " sellos";
+    $("btn-ajustar-cantidad").dataset.cantidad = String(ultimo);
+    caja.hidden = false;
   }
 
   function pintarConfig() {
@@ -593,6 +610,7 @@
     $("ultima-fidelidad").textContent = cfg.actualizado_en
       ? "Última modificación: " + textoFecha(cfg.actualizado_en) + (cfg.actualizado_por ? " · " + cfg.actualizado_por : "")
       : "";
+    revisarCantidad();
   }
 
   // Lee y valida el formulario. Devuelve { datos } o { error }.
@@ -697,6 +715,13 @@
     var f = filaPremio("", "");
     $("cfg-premios").appendChild(f);
     f.children[0].focus();
+  });
+  $("cfg-cantidad").addEventListener("input", revisarCantidad);
+  $("cfg-premios").addEventListener("input", revisarCantidad);
+  $("btn-ajustar-cantidad").addEventListener("click", function () {
+    $("cfg-cantidad").value = this.dataset.cantidad || $("cfg-cantidad").value;
+    revisarCantidad();
+    msg("estado-fidelidad", "Falta tocar “Guardar tarjeta de sellos” para que se aplique.");
   });
 
   $("form-fidelidad").addEventListener("submit", function (ev) {
