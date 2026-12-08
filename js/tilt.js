@@ -1,10 +1,9 @@
 /* Efecto 3D de la tarjeta de sellos (ver css/tilt.css).
    - Con mouse o lápiz: al pasar el cursor, la tarjeta se levanta, se inclina hacia el cursor y brilla.
      Solo se mueve mientras el cursor está encima; al salir vuelve suave a su lugar.
-   - Con el dedo (celulares y tablets): no hace falta tocar nada. Al hacer scroll, la tarjeta se inclina sola
-     según dónde está en la pantalla y se "empuja" un poco según la velocidad del scroll; el brillo se desliza.
-     Un toque corto la hace "saltar". Si se apoya el dedo un instante (~0,12 s) sin moverlo y se arrastra, la
-     tarjeta se levanta y sigue al dedo hasta soltar. Deslizar enseguida sigue siendo scroll normal.
+   - Con el dedo (celulares y tablets): al tocar la tarjeta se levanta al instante y sigue al dedo hasta soltar
+     (sobre la tarjeta el dedo no desplaza la página). Además, al hacer scroll por la página, la tarjeta se inclina
+     sola según dónde está en la pantalla y se "empuja" un poco según la velocidad; el brillo se desliza.
    - Si la persona pidió menos animaciones (prefers-reduced-motion), no se inclina ni se agranda:
      solo se levanta la sombra y el brillo sigue al cursor o al dedo.
    Uso: BMD_TILT.activar(elementoEscena) donde elementoEscena es el .escena-3d. */
@@ -12,9 +11,7 @@
   "use strict";
 
   var MAX_GRADOS = 9;
-  var ESPERA_MS = 120;       // apoyar el dedo apenas este tiempo sin moverlo y la tarjeta lo sigue (casi no se nota)
-  var TOQUE_MS = 280;        // un toque más corto que esto cuenta como "toque corto"
-  var TOLERANCIA_PX = 6;     // si el dedo se mueve más que esto antes de la espera, es un scroll y no un toque
+  var TOQUE_MS = 280;        // un toque más corto que esto deja la tarjeta levantada un momento
   var SALTO_MS = 520;        // duración del salto con un toque corto
   var MAX_SCROLL = 24;       // grados de inclinación según el scroll
   var EMPUJE_K = 0.5;        // grados de empujón por cada píxel que se scrolleó entre dos eventos
@@ -80,61 +77,44 @@
 
     /* ---------- Dedo (celulares y tablets) ---------- */
     if (toque) {
-      var espera = 0, salto = 0;
-      var inicio = null;        // { clientX, clientY, t } del toque que empezó
-      var sostenido = false;    // el dedo se apoyó un instante y la tarjeta lo está siguiendo
+      var salto = 0;
+      var inicio = 0;           // hora (ms) en que se apoyó el dedo
+      var siguiendo = false;    // la tarjeta está siguiendo al dedo
 
-      function cancelarEspera() { if (espera) { clearTimeout(espera); espera = 0; } }
+      function soltar() {
+        if (salto) { clearTimeout(salto); salto = 0; }
+        siguiendo = false;
+        apagar();
+      }
 
+      // Apenas se toca, la tarjeta se levanta y apunta al dedo. Con css/tilt.css (touch-action: none) el dedo
+      // arrastrado sobre la tarjeta no desplaza la página; fuera de la tarjeta el scroll es el de siempre.
       escena.addEventListener("touchstart", function (ev) {
-        cancelarEspera();
-        if (salto) { clearTimeout(salto); salto = 0; apagar(); }
-        sostenido = false;
-        if (ev.touches.length !== 1) { inicio = null; return; }   // dos dedos: es un gesto de zoom, no se toca
-        var t = ev.touches[0];
-        inicio = { clientX: t.clientX, clientY: t.clientY, t: Date.now() };
-        espera = setTimeout(function () {
-          espera = 0;
-          sostenido = true;
-          encender(inicio);
-        }, ESPERA_MS);
+        if (salto) { clearTimeout(salto); salto = 0; }
+        if (ev.touches.length !== 1) { siguiendo = false; apagar(); return; }   // dos dedos: zoom, no se toca
+        siguiendo = true;
+        inicio = Date.now();
+        encender(ev.touches[0]);
       }, { passive: true });
 
       escena.addEventListener("touchmove", function (ev) {
         var t = ev.touches[0];
-        if (!t || !inicio) return;
-        if (!sostenido) {
-          // Se movió antes de que se cumpla la espera: es un scroll normal. No se interviene.
-          if (Math.abs(t.clientX - inicio.clientX) > TOLERANCIA_PX || Math.abs(t.clientY - inicio.clientY) > TOLERANCIA_PX) {
-            cancelarEspera();
-            inicio = null;
-          }
-          return;
-        }
-        if (ev.cancelable) ev.preventDefault();      // mientras sigue al dedo, la página no se desplaza
+        if (!siguiendo || !t) return;
+        if (ev.cancelable) ev.preventDefault();
         ultimo = t;
         pedirCuadro();
       }, { passive: false });
 
       escena.addEventListener("touchend", function () {
-        cancelarEspera();
-        if (sostenido) {
-          apagar();
-        } else if (inicio && Date.now() - inicio.t < TOQUE_MS) {
-          // Toque corto: la tarjeta salta hacia donde se tocó y vuelve.
-          encender(inicio);
-          salto = setTimeout(function () { salto = 0; apagar(); }, SALTO_MS);
-        }
-        sostenido = false;
-        inicio = null;
+        if (!siguiendo) return;
+        siguiendo = false;
+        var dur = Date.now() - inicio;
+        // Toque rápido: se deja la tarjeta levantada un momento para que se llegue a ver el salto.
+        if (dur < TOQUE_MS) salto = setTimeout(function () { salto = 0; apagar(); }, SALTO_MS - dur);
+        else apagar();
       });
 
-      escena.addEventListener("touchcancel", function () {
-        cancelarEspera();
-        sostenido = false;
-        inicio = null;
-        apagar();
-      });
+      escena.addEventListener("touchcancel", soltar);
 
       /* Inclinación según el scroll (solo si no hay mouse y no pidió menos animaciones).
          Se suman dos cosas: dónde está la tarjeta en la pantalla, y un "empujón" según la velocidad

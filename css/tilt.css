@@ -7,6 +7,8 @@
 /* Que tocar la tarjeta no seleccione el texto ni abra el menú del navegador */
 .tarjeta-3d { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .escena-3d.activa { z-index: 20; }
+/* En pantallas táctiles, arrastrar el dedo sobre la tarjeta la inclina en vez de desplazar la página */
+@media (hover: none) { .escena-3d { touch-action: none; } }
 
 .tarjeta-3d {
   position: relative;
