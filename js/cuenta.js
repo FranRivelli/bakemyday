@@ -112,6 +112,17 @@
     return fetch(BASE + ruta, { headers: cabeceras() }).then(function (r) { return r.ok ? r.json() : errorDe(r); });
   }
 
+  // Registra en la base un pedido hecho SIN cuenta (así Bake My Day recibe el aviso por mail).
+  // Es "mandar y olvidar": no bloquea ni cambia nada de lo que ve la persona, y si falla (sin internet, o la base
+  // todavía sin instalar) no pasa nada, porque el pedido igual sale por WhatsApp. No lleva sesión ni datos de cuenta.
+  function pedidoInvitado(detalle, total) {
+    if (!CONFIGURADO) return Promise.resolve(null);
+    return fetch(BASE + "/rest/v1/rpc/registrar_pedido_invitado", {
+      method: "POST", headers: cabeceras(), keepalive: true,
+      body: JSON.stringify({ p_detalle: detalle, p_total: total })
+    }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+
   /* ------------------------------ Autenticación ------------------------------ */
   function destino(ruta) { return location.origin + (ruta || "/mi-tarjeta/"); }
 
@@ -193,7 +204,7 @@
   window.BMD_CUENTA = {
     configurado: CONFIGURADO,
     sesion: function () { return sesion ? { email: sesion.email, id: sesion.id } : null; },
-    api: api, obtener: obtener, rpc: rpc, insertar: insertar, obtenerPublico: obtenerPublico,
+    api: api, obtener: obtener, rpc: rpc, insertar: insertar, obtenerPublico: obtenerPublico, pedidoInvitado: pedidoInvitado,
     registrar: registrar, entrar: entrar, salir: salir, reenviarConfirmacion: reenviarConfirmacion,
     recuperarClave: recuperarClave, cambiarClave: cambiarClave, urlGoogle: urlGoogle,
     procesarRetorno: procesarRetorno

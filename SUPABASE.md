@@ -183,13 +183,47 @@ Entrá escribiendo `https://bakemyday-cba.vercel.app/admin` (no hay ningún enla
 Los clientes lo piden por WhatsApp desde el link que tiene "Mi tarjeta". Para hacerlo:
 
 1. En `/admin` → **Clientes** → abrí al cliente → al final de la ficha, **Borrar la cuenta de este cliente**. Te pide escribir `BORRAR` para confirmar.
-2. Se borran su perfil, su tarjeta, sus sellos y sus premios. Sus pedidos **quedan guardados pero anónimos**, sin ningún dato personal asociado a una cuenta.
+2. Se borran su perfil, su tarjeta, sus sellos y sus premios. Sus pedidos **quedan guardados pero sin cuenta asociada**. Ojo: el texto del pedido incluye el nombre, teléfono y dirección que cargó. Si pide que también los borremos (el aviso de privacidad lo ofrece, y vale igual para quienes pidieron sin cuenta), borrá esas filas en **Table Editor** → `pedidos`.
 
 El botón no deja borrar cuentas de admin ni la tuya. Si hace falta, también se puede borrar desde Supabase: **Authentication** → **Users** → buscá el email → **⋯** → **Delete user**.
 
 > Si el botón dice "Falta actualizar la base de datos", corré otra vez [`supabase/fidelidad.sql`](supabase/fidelidad.sql) completo en el SQL Editor (se puede volver a correr sin perder datos) o solo la función `borrar_cliente` que está cerca del final de la sección de funciones.
 
 ⚠️ No borres a las cuentas de admin por error desde Supabase.
+
+## Avisos por mail: pedido nuevo y cuenta nueva
+
+Cada vez que entra un pedido (con o sin cuenta) o alguien confirma una cuenta, la base le manda un mail a las direcciones que elijas (por ejemplo, Fran y Abril). Usa **Brevo**, el mismo servicio de los mails de confirmación, gratis hasta 300 mails por día.
+
+Con este aviso, **los pedidos sin cuenta también se guardan** en la base y aparecen en `/admin` (sin cliente asociado, por lo que no suman sello). El pedido sigue saliendo por WhatsApp como siempre. Para evitar abusos, se aceptan como máximo 30 pedidos sin cuenta por hora.
+
+**1. Instalar** (una sola vez): en Supabase → **SQL Editor** → **New query**, pegá todo [`supabase/avisos.sql`](supabase/avisos.sql) → **Run**. Tiene que decir "Success". Se puede volver a correr sin problema.
+
+**2. Crear la clave de Brevo para enviar mails:**
+1. En Brevo, arriba a la derecha tocá tu nombre → **SMTP & API** → pestaña **API Keys** (no la de SMTP, que sirve para otra cosa).
+2. **Generate a new API key**, ponele de nombre `avisos` y copiala (empieza con `xkeysib-`). Brevo la muestra una sola vez.
+3. No actives ninguna restricción de IPs: las direcciones de Supabase cambian.
+
+**3. Cargar los datos en Supabase:** en el **SQL Editor** pegá esto, **cambiando los tres datos entre comillas**, y tocá **Run**:
+
+```sql
+update public.avisos_config set
+  brevo_api_key   = 'PEGÁ_ACÁ_LA_CLAVE_xkeysib',
+  remitente_email = 'el-mail-con-el-que-se-envian-los-mails-de-la-web@ejemplo.com',
+  destinatarios   = array['mail-de-fran@ejemplo.com', 'mail-de-abril@ejemplo.com']
+where id = 1;
+```
+
+- `remitente_email` tiene que ser un remitente **verificado en Brevo** (**Senders, Domains & Dedicated IPs** → **Senders**). Usá el mismo que pusiste como remitente en Supabase (Paso 7).
+- Esa clave queda guardada solo dentro de la base; nadie la puede leer desde la web. **No la pegues en el repositorio ni en el chat.**
+
+**4. Probar:** corré `select public.probar_aviso();`. Si falta algo, te lo dice en el resultado. Si está todo bien, en 1 o 2 minutos llega un mail de prueba (mirá también **Correo no deseado** y avisá a Abril que lo haga).
+
+**Cambiar o apagar los avisos**
+- Cambiar los mails que reciben: volvé a correr el bloque del punto 3 solo con `destinatarios`.
+- Apagarlos un tiempo: `update public.avisos_config set activo = false where id = 1;` (y `true` para volver a prenderlos).
+
+**Si no llega ningún mail:** los envíos quedan registrados. En Supabase → **Logs** → **Postgres** se ven los errores (empiezan con "aviso por mail"). En Brevo, **Transactional** → **Logs** muestra cada mail enviado o rechazado. Lo más común: el remitente no está verificado en Brevo, o la clave está mal copiada.
 
 ---
 
@@ -206,13 +240,14 @@ El botón no deja borrar cuentas de admin ni la tuya. Si hace falta, también se
 | "User already registered" / el email ya existe | Esa persona ya tiene cuenta (quizá con Google). Que use **Ingresar** o **Olvidé mi contraseña**. |
 | Google: "access blocked" o solo entran algunos | Falta **publicar** la app en Google (Paso 8, punto 3). |
 | Google: "redirect_uri_mismatch" | La URI de redirección en Google Cloud no es idéntica al callback de Supabase. |
-| El pedido de un cliente no aparece en `/admin` | Puede haber pedido sin cuenta o con la sesión vencida (el aviso se lo dice en la página). Sumá el sello a mano desde **Clientes**. |
+| El pedido de un cliente no aparece en `/admin` | Puede haber pedido con la sesión vencida (el aviso se lo dice en la página): igual se anota, pero sin cliente. Sumá el sello a mano desde **Clientes**. |
+| No llegan los avisos de pedidos o cuentas nuevas | Revisá la sección "Avisos por mail": corré `select public.probar_aviso();` y mirá los logs de Brevo. |
 | El proyecto se "pausó" | El plan gratis pausa los proyectos tras 1 semana sin actividad. Entrá a Supabase y tocá **Restore**. Mientras, la página pública sigue funcionando y los pedidos salen por WhatsApp. |
 
 ## Cómo funciona la seguridad (por si te lo preguntan)
 
 - **El repositorio de GitHub es público.** Por eso el código solo tiene la URL del proyecto y la clave pública, que están pensadas para ser públicas. La seguridad la dan el inicio de sesión y las reglas de la base (RLS), no esconder esos datos.
-- Cada cliente puede leer solo **su** perfil, tarjeta, pedidos, movimientos y premios; y crear pedidos **solo a su nombre**. No puede sumarse sellos, ni entregarse premios, ni tocar datos de otros.
+- Cada cliente puede leer solo **su** perfil, tarjeta, pedidos, movimientos y premios; y crear pedidos **solo a su nombre**. Quien no tiene cuenta solo puede anotar un pedido por una función de la base que valida el tamaño y limita a 30 por hora. No puede sumarse sellos, ni entregarse premios, ni tocar datos de otros.
 - Sumar sellos, entregar pedidos, canjear premios y cambiar la configuración exige ser admin (email en `admins` **y** confirmado). Lo aplica la base de datos, así que no se puede saltear tocando la página.
 - El panel y la página usan solo la clave pública y la sesión de quien ingresó; **nunca** la clave `service_role`.
 - Las contraseñas no las ve nadie del equipo: las guarda Supabase (cifradas).

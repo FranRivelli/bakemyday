@@ -648,8 +648,9 @@
       return;
     }
     var d = r.datos;
-    // Sin cuenta: se abre WhatsApp en el momento, igual que siempre.
-    if (!cuentaActiva()) { abrirWhatsApp(d, null, "invitado"); return; }
+    // Sin cuenta: se abre WhatsApp en el momento, igual que siempre. Además se anota el pedido en segundo plano
+    // (para el aviso por mail a Bake My Day); si eso falla, no se nota.
+    if (!cuentaActiva()) { avisarPedidoInvitado(d); abrirWhatsApp(d, null, "invitado"); return; }
 
     // Con cuenta: primero se registra el pedido (para que Bake My Day lo vea y pueda sumar el sello al entregarlo).
     // Si algo falla, el pedido se manda igual por WhatsApp: la cuenta nunca puede impedir pedir.
@@ -661,8 +662,20 @@
     registrarPedido(d).then(function (res) {
       enviando = false;
       $("#btn-enviar").disabled = !pedidosAbiertos;
+      if (res.estado === "sesion") avisarPedidoInvitado(d);   // la sesión venció: igual se anota para el aviso por mail
       abrirWhatsApp(d, res.codigo, res.estado);
     });
+  }
+
+  // Anota en la base un pedido sin cuenta. Si se toca "enviar" otra vez con el mismo pedido, no se repite.
+  var ultimoInvitado = "";
+  function avisarPedidoInvitado(d) {
+    if (typeof BMD_CUENTA === "undefined" || !BMD_CUENTA.pedidoInvitado) return;
+    var detalle = detallePedido(d), total = totalProductos();
+    var firma = detalle + "|" + total;
+    if (firma === ultimoInvitado) return;
+    ultimoInvitado = firma;
+    BMD_CUENTA.pedidoInvitado(detalle, total);
   }
 
   // Hay una sesión de cliente guardada en este navegador (puede estar vencida: se comprueba al enviar).
