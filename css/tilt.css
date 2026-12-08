@@ -1,10 +1,10 @@
 /* Efecto "tarjeta 3D": al pasar el cursor por encima, la tarjeta se levanta, se inclina hacia donde está
-   el cursor y brilla. Solo se mueve mientras el cursor está sobre ella. Lo activa js/tilt.js (solo con mouse,
-   y no si la persona pidió menos animaciones).
+   el cursor y brilla. Solo se mueve mientras el cursor está sobre ella. Lo activa js/tilt.js (con mouse; con el dedo se inclina
+   sola al hacer scroll, y no si la persona pidió menos animaciones).
    Uso: <div class="escena-3d"><div class="tarjeta-3d"> ... </div></div> */
 
 .escena-3d { perspective: 900px; position: relative; z-index: 1; -webkit-tap-highlight-color: transparent; }
-/* Que mantener el dedo apretado no seleccione el texto ni abra el menú del navegador */
+/* Que tocar la tarjeta no seleccione el texto ni abra el menú del navegador */
 .tarjeta-3d { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .escena-3d.activa { z-index: 20; }
 
@@ -20,6 +20,13 @@
   background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 58%);
   opacity: 0; transform: translateZ(40px); transition: opacity .35s;
 }
+
+/* Celulares y tablets: la tarjeta se inclina sola mientras se hace scroll (la posición la calcula js/tilt.js) */
+.escena-3d.por-scroll .tarjeta-3d {
+  transform: var(--reposo, none) rotateX(var(--sx, 0deg)) rotateY(var(--sy, 0deg));
+  transition: transform .18s ease-out, box-shadow .3s;
+}
+.escena-3d.por-scroll .tarjeta-3d::after { opacity: .6; }
 
 .escena-3d.activa .tarjeta-3d {
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05);
