@@ -452,6 +452,7 @@
     return;
   }
   enlazarEventos();
+  if (window.BMD_TILT) BMD_TILT.activar($("tk-escena"));   // efecto 3D de la tarjeta al pasar el mouse
   cargarComoFunciona();
   // Si el link de un mail se abre en esta misma pestaña, la dirección cambia sin recargar: se recarga para procesarla.
   window.addEventListener("hashchange", function () { if (/access_token=|error=/.test(location.hash)) location.reload(); });

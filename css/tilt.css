@@ -1,0 +1,43 @@
+/* Efecto "tarjeta 3D": al pasar el cursor por encima, la tarjeta se levanta, se inclina hacia donde está
+   el cursor y brilla. Solo se mueve mientras el cursor está sobre ella. Lo activa js/tilt.js (solo con mouse,
+   y no si la persona pidió menos animaciones).
+   Uso: <div class="escena-3d"><div class="tarjeta-3d"> ... </div></div> */
+
+.escena-3d { perspective: 900px; position: relative; z-index: 1; }
+.escena-3d.activa { z-index: 20; }
+
+.tarjeta-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.2, .8, .2, 1), box-shadow .6s;
+}
+
+/* Brillo que sigue al cursor */
+.tarjeta-3d::after {
+  content: ""; position: absolute; inset: 2.5%; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 58%);
+  opacity: 0; transform: translateZ(40px); transition: opacity .35s;
+}
+
+.escena-3d.activa .tarjeta-3d {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.05);
+  transition: transform .12s ease-out, box-shadow .3s;
+  box-shadow: 0 6px 0 rgba(34, 21, 9, .10), 0 32px 44px rgba(34, 21, 9, .34);
+}
+.escena-3d.activa .tarjeta-3d::after { opacity: 1; }
+
+/* Capas con profundidad: el contenido "flota" un poco por encima del fondo de la tarjeta */
+.tarjeta-3d .prof-1, .tarjeta-3d .prof-2 { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.escena-3d.activa .tarjeta-3d .prof-1 { transform: translateZ(16px); }
+.escena-3d.activa .tarjeta-3d .prof-2 { transform: translateZ(30px); }
+.tarjeta-3d .tk-borde, .tarjeta-3d .promo-tk-borde { transform-style: preserve-3d; }
+
+/* Con "menos animaciones": sin inclinación, sin agrandar ni mover capas; solo sombra y brillo */
+.escena-3d.sin-giro.activa .tarjeta-3d { transform: var(--reposo, none); transition: box-shadow .3s; }
+.escena-3d.sin-giro.activa .tarjeta-3d .prof-1,
+.escena-3d.sin-giro.activa .tarjeta-3d .prof-2 { transform: none; }
+.escena-3d.sin-giro .tarjeta-3d::after { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-3d, .tarjeta-3d .prof-1, .tarjeta-3d .prof-2 { transition: none; }
+  .escena-3d.sin-giro .tarjeta-3d { transition: box-shadow .3s; }
+}

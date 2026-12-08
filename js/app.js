@@ -757,6 +757,53 @@
       .catch(function () { /* si no se puede, el cliente completa los datos a mano */ });
   }
 
+  /* ------------------------------ Cartel de la tarjeta de sellos (portada) ------------------------------ */
+  // Lo ve quien no tiene sesión. Arranca con textos generales y, apenas llega la configuración
+  // del panel (cantidad de sellos, compra mínima, premios), los reemplaza por los reales.
+  var PROMO_BASE = { cantidad_sellos: 10, compra_minima: 0, sello_bienvenida: false, premios: [] };
+
+  function pintarPromo(cfg, real) {
+    var lista = $("#promo-lista"); lista.textContent = "";
+    var premios = (cfg.premios || []).slice().sort(function (a, b) { return a.sello - b.sello; });
+    if (real) {
+      lista.appendChild(el("li", { text: "1 sello por cada compra" + (cfg.compra_minima > 0 ? " de " + precio(cfg.compra_minima) + " o más" : "") }));
+      if (cfg.sello_bienvenida) lista.appendChild(el("li", { text: "1 sello de regalo al crear tu cuenta" }));
+      premios.forEach(function (p) { lista.appendChild(el("li", { className: "es-premio", text: "Sello " + p.sello + ": " + p.premio })); });
+    } else {
+      lista.appendChild(el("li", { text: "Un sello con cada compra" }));
+      lista.appendChild(el("li", { className: "es-premio", text: "Premios al juntar sellos" }));
+    }
+
+    // Tarjeta de ejemplo: 2 sellos puestos y los casilleros de premio resaltados.
+    var grilla = $("#promo-sellos"); grilla.textContent = "";
+    var total = Math.max(2, Math.min(Number(cfg.cantidad_sellos) || 10, 20));
+    var sello = {}; premios.forEach(function (p) { sello[p.sello] = true; });
+    var giros = ["-6deg", "5deg"];
+    for (var i = 1; i <= total; i++) {
+      var lleno = i <= 2, premio = !!sello[i];
+      var s = el("span", { className: "promo-slot" + (premio ? " promo-slot-premio" : "") + (lleno ? " promo-slot-lleno" : "") });
+      if (lleno) s.style.setProperty("--giro", giros[i - 1]);
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      var uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      uso.setAttribute("href", (lleno || !premio) ? "#i-sello" : "#i-regalo");
+      svg.appendChild(uso);
+      if (lleno || premio) s.appendChild(svg); else s.appendChild(el("span", { className: "num", text: String(i) }));
+      grilla.appendChild(s);
+    }
+  }
+
+  function iniciarPromo() {
+    var caja = $("#promo-tarjeta");
+    if (!caja || typeof BMD_CUENTA === "undefined" || !BMD_CUENTA.configurado) return;
+    if (BMD_CUENTA.sesion()) return;                 // ya tiene cuenta: no hace falta convencerlo
+    pintarPromo(PROMO_BASE, false);
+    caja.hidden = false;
+    if (window.BMD_TILT) BMD_TILT.activar($("#promo-escena"));
+    BMD_CUENTA.obtenerPublico("/rest/v1/fidelidad_config?select=cantidad_sellos,compra_minima,sello_bienvenida,premios&id=eq.1")
+      .then(function (f) { if (f && f[0]) pintarPromo(f[0], true); })
+      .catch(function () { /* se quedan los textos generales */ });
+  }
+
   /* ------------------------------ Inicio ------------------------------ */
   function iniciar() {
     aplicarConfig();
@@ -767,6 +814,7 @@
     iniciarDrawer();
     iniciarFormulario();
     iniciarCuenta();
+    iniciarPromo();
     renderCarrito();
     aplicarEstadoPedidos();   // arranca abierto...
     cargarAjustes();          // ...y se corrige apenas responde Supabase

@@ -101,9 +101,10 @@ input:focus-visible, .btn:focus-visible, .enlace:focus-visible, .selector-op:foc
 
 .tk {
   background-color: #D9BC93; background-image: var(--papel);
-  border-radius: 18px; padding: .7rem; margin-bottom: 1rem;
+  border-radius: 18px; padding: .7rem;
   box-shadow: 0 2px 0 rgba(34, 21, 9, .12), 0 10px 22px rgba(34, 21, 9, .16);
 }
+.tk-escena { margin-bottom: 1rem; }
 .tk-borde { border: 2px dashed rgba(246, 232, 201, .95); border-radius: 12px; padding: .9rem .8rem 1rem; }
 .tk-cab { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .tk-titulo { margin: 0; font: 700 2.1rem/1 var(--font-titulo); color: var(--rojo-sello); }

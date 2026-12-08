@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Poppins:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/css/mi-tarjeta.css">
+  <link rel="stylesheet" href="/css/tilt.css">
 </head>
 <body>
   <!-- Íconos del sello -->
@@ -172,19 +173,21 @@
       <p class="saludo" id="saludo"></p>
       <p class="aviso aviso-ok" id="aviso-bienvenida" hidden></p>
 
-      <section class="tk" aria-labelledby="tk-titulo">
-        <div class="tk-borde">
-          <div class="tk-cab">
-            <div>
-              <h1 class="tk-titulo" id="tk-titulo">Bake My Day</h1>
-              <p class="tk-sub">Tarjeta de sellos · <span id="tk-numero">Nº 1</span></p>
+      <div class="escena-3d tk-escena" id="tk-escena">
+        <section class="tk tarjeta-3d" aria-labelledby="tk-titulo">
+          <div class="tk-borde">
+            <div class="tk-cab prof-2">
+              <div>
+                <h1 class="tk-titulo" id="tk-titulo">Bake My Day</h1>
+                <p class="tk-sub">Tarjeta de sellos · <span id="tk-numero">Nº 1</span></p>
+              </div>
+              <img src="/img/logo-sm.png" width="52" height="52" alt="" class="tk-logo">
             </div>
-            <img src="/img/logo-sm.png" width="52" height="52" alt="" class="tk-logo">
+            <div class="tk-sellos prof-1" id="tk-sellos" role="img" aria-label=""></div>
+            <p class="tk-cuenta prof-1"><strong id="tk-cuenta">0 de 10</strong> sellos</p>
           </div>
-          <div class="tk-sellos" id="tk-sellos" role="img" aria-label=""></div>
-          <p class="tk-cuenta"><strong id="tk-cuenta">0 de 10</strong> sellos</p>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <p class="faltan" id="faltan" aria-live="polite"></p>
       <p class="faltan-premio" id="faltan-premio"></p>
@@ -221,6 +224,7 @@
   <script src="/js/config.js"></script>
   <script src="/js/supabase-config.js"></script>
   <script src="/js/cuenta.js"></script>
+  <script src="/js/tilt.js"></script>
   <script src="/js/mi-tarjeta.js"></script>
 </body>
 </html>
