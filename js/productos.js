@@ -195,7 +195,7 @@ const PRODUCTOS = [
     id: "bombones-avena",
     categoria: "dulces",
     nombre: "Bombones de avena",
-    descripcion: "Avena, dulce de leche y coco, bañados en chocolate. Se terminan rápido.",
+    descripcion: "Avena, dulce de leche y coco. Se terminan rápido.",
     variantes: [
       { etiqueta: "caja x6", precio: 7000 }
     ],
