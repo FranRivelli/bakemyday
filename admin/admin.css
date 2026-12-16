@@ -136,6 +136,9 @@ input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:fo
 .item .botones-par .btn, .item > .btn { margin-top: .7rem; min-height: 48px; font-size: 1rem; }
 .btn-chico { min-height: 46px; margin-top: .7rem; font-size: 1rem; }
 .btn-verde { background: var(--acebo); }
+/* Botón "Pedido listo" (abre WhatsApp): es un enlace con aspecto de botón */
+.btn-wa { background: #1a7f45; text-align: center; text-decoration: none; }
+.item > a.btn { display: flex; align-items: center; justify-content: center; }
 
 /* ---------- Detalle del cliente ---------- */
 .det-nombre { margin: 0; font: 700 1.7rem/1.2 var(--font-titulo); color: var(--rojo); }

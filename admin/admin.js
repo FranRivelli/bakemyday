@@ -159,11 +159,68 @@
     if (!p) return "Cuenta eliminada";
     return p.nombre || p.email || "Cliente sin nombre";
   }
-  function enlaceWhatsApp(num) {
+  // Deja un número argentino listo para wa.me (solo dígitos, con 54 9 adelante).
+  // Acepta +54 387 5192554, 0387 15 5192554, 387 5192554, 5493875192554, etc. Devuelve "" si no parece un teléfono.
+  function numeroWhatsApp(num) {
     var d = String(num || "").replace(/\D/g, "");
     if (d.length < 8) return "";
-    if (d.length === 10) d = "549" + d;       // número argentino sin código de país: se agrega el 54 9
-    return "https://wa.me/" + d;
+    if (d.indexOf("54") === 0 && d.length >= 12) {
+      if (d.indexOf("549") !== 0) d = "549" + d.slice(2);   // +54 387… sin el 9 de celular: se agrega
+      return d;
+    }
+    d = d.replace(/^0+/, "");                                  // 0387… → 387…
+    if (d.length === 12) {                                     // 0387 15 5192554 → 387 5192554 (se saca el 15)
+      for (var a = 2; a <= 4; a++) if (d.substr(a, 2) === "15") { d = d.slice(0, a) + d.slice(a + 2); break; }
+    }
+    if (d.length === 10) d = "549" + d;                        // número argentino sin código de país
+    return d;
+  }
+  function enlaceWhatsApp(num, texto) {
+    var d = numeroWhatsApp(num);
+    if (!d) return "";
+    return "https://wa.me/" + d + (texto ? "?text=" + encodeURIComponent(texto) : "");
+  }
+
+  // Lee una línea "Clave: valor" del texto del pedido (el que arma la página al enviar).
+  function campoDetalle(detalle, clave) {
+    var m = new RegExp("^" + clave + ":[ \\t]*(.+)$", "mi").exec(detalle || "");
+    return m ? m[1].trim() : "";
+  }
+  function pesosDe(texto) {
+    var m = /\$\s*([\d.]+)/.exec(texto || "");
+    var n = m ? parseInt(m[1].replace(/\./g, ""), 10) : NaN;
+    return isNaN(n) ? null : n;
+  }
+
+  // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp.
+  function mensajeListo(p) {
+    var d = p.detalle || "";
+    var nombre = (campoDetalle(d, "Nombre") || (p.perfiles && p.perfiles.nombre) || "").split(/\s+/)[0];
+    var entrega = campoDetalle(d, "Entrega"), fecha = campoDetalle(d, "Fecha"), pago = campoDetalle(d, "Pago del saldo");
+    var envio = /^env/i.test(entrega);
+    var senia = pesosDe(campoDetalle(d, "Seña[^:\\n]*"));
+    var saldo = senia === null ? null : Math.max(0, p.total - senia);
+
+    var l = [];
+    l.push("¡Hola" + (nombre ? " " + nombre : "") + "! 🎄");
+    l.push("");
+    l.push("Tu pedido *" + p.codigo + "* de *Bake My Day* ya está listo 🥳🍞");
+    l.push("");
+    if (envio) {
+      l.push("🚚 " + entrega);
+      l.push("Coordinamos el envío por acá, así te lo llevamos sin problema.");
+    } else {
+      l.push("Ya podés pasar a retirarlo 😊");
+      if (entrega) l.push("📍 " + entrega);
+    }
+    if (fecha) l.push("🗓️ " + fecha);
+    if (saldo !== null) {
+      l.push("");
+      l.push("💰 Te queda por abonar *" + pesos(saldo) + "*" + (pago ? " (" + pago.toLowerCase() + ")" : "") + (envio ? ", más el envío" : "") + ".");
+    }
+    l.push("");
+    l.push("Cualquier duda, escribinos por acá. ¡Gracias por elegirnos! 💛");
+    return l.join("\n");
   }
   function lineaContacto(p) {
     var partes = [];
@@ -238,19 +295,21 @@
     cab.appendChild(el("span", "item-fecha", textoFecha(p.creado_en)));
     c.appendChild(cab);
 
-    c.appendChild(el("p", "item-cliente", nombreCliente(p.perfiles)));
-    if (p.perfiles) {
+    // Con cuenta: nombre y contacto de la cuenta. Sin cuenta: lo que la persona escribió en el pedido.
+    var contactoPed = p.perfiles || { email: "", whatsapp: campoDetalle(p.detalle, "Teléfono") };
+    c.appendChild(el("p", "item-cliente", p.perfiles ? nombreCliente(p.perfiles) : (campoDetalle(p.detalle, "Nombre") || "Cliente sin cuenta")));
+    if (contactoPed.email || contactoPed.whatsapp) {
       var contacto = el("p", "item-dato");
-      if (p.perfiles.email) contacto.appendChild(document.createTextNode(p.perfiles.email));
-      if (p.perfiles.whatsapp) {
-        if (p.perfiles.email) contacto.appendChild(document.createTextNode(" · "));
-        var url = enlaceWhatsApp(p.perfiles.whatsapp);
+      if (contactoPed.email) contacto.appendChild(document.createTextNode(contactoPed.email));
+      if (contactoPed.whatsapp) {
+        if (contactoPed.email) contacto.appendChild(document.createTextNode(" · "));
+        var url = enlaceWhatsApp(contactoPed.whatsapp);
         if (url) {
-          var a = el("a", "", p.perfiles.whatsapp);
+          var a = el("a", "", contactoPed.whatsapp);
           a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
           contacto.appendChild(a);
         } else {
-          contacto.appendChild(document.createTextNode(p.perfiles.whatsapp));
+          contacto.appendChild(document.createTextNode(contactoPed.whatsapp));
         }
       }
       c.appendChild(contacto);
@@ -263,6 +322,23 @@
       !p.cliente_id ? "Sin cuenta: no suma sello."
         : suma ? "Suma 1 sello al entregarlo."
         : "No llega al mínimo de " + pesos(compraMinima()) + ": no suma sello."));
+
+    // "Pedido listo": abre WhatsApp con el cliente y un mensaje armado para avisarle que ya puede retirarlo / que lo coordinamos.
+    var tel = campoDetalle(p.detalle, "Teléfono") || (p.perfiles && p.perfiles.whatsapp) || "";
+    var urlListo = enlaceWhatsApp(tel, mensajeListo(p));
+    var claveAviso = "bmd.admin.listo." + p.codigo, yaAvisado = false;
+    try { yaAvisado = !!localStorage.getItem(claveAviso); } catch (e) { /* nada */ }
+    if (urlListo) {
+      var bListo = el("a", "btn btn-wa", yaAvisado ? "✓ Avisado · avisar de nuevo" : "📲 Pedido listo · avisar por WhatsApp");
+      bListo.href = urlListo; bListo.target = "_blank"; bListo.rel = "noopener noreferrer";
+      bListo.addEventListener("click", function () {
+        try { localStorage.setItem(claveAviso, String(Date.now())); } catch (e) { /* nada */ }
+        bListo.textContent = "✓ Avisado · avisar de nuevo";
+      });
+      c.appendChild(bListo);
+    } else {
+      c.appendChild(el("p", "item-nota no", "No hay un WhatsApp válido para avisarle que el pedido está listo."));
+    }
 
     var botones = el("div", "botones-par");
     var bEnt = el("button", "btn btn-verde", "Entregado"); bEnt.type = "button";
