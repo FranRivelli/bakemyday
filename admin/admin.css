@@ -136,6 +136,13 @@ input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:fo
 .item .botones-par .btn, .item > .btn { margin-top: .7rem; min-height: 48px; font-size: 1rem; }
 .btn-chico { min-height: 46px; margin-top: .7rem; font-size: 1rem; }
 .btn-verde { background: var(--acebo); }
+.botones-par.uno { grid-template-columns: 1fr; }
+/* Estado de pago del pedido */
+.pago-caja { margin-top: .7rem; padding: .6rem .7rem; border: 1px dashed var(--kraft); border-radius: 12px; background: var(--crema-claro); }
+.pago-estado { margin: 0; font-weight: 600; font-size: .95rem; color: var(--choco-suave); }
+.pago-estado.pago-senado { color: #8a5a00; }
+.pago-estado.pago-pagado { color: var(--acebo); }
+.pago-caja .botones-par .btn { margin-top: .5rem; }
 /* Botón "Pedido listo" (abre WhatsApp): es un enlace con aspecto de botón */
 .btn-wa { background: #1a7f45; text-align: center; text-decoration: none; }
 .item > a.btn { display: flex; align-items: center; justify-content: center; }

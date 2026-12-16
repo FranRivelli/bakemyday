@@ -14,8 +14,9 @@
 --   premios            premios ganados (disponible / canjeado) con código PRM-0007
 --
 -- Reglas de oro:
---   * Los sellos se suman SOLO desde el panel de admin (entregar un pedido o ajuste
---     manual). La única excepción es el sello de bienvenida, que se puede apagar.
+--   * Los sellos se suman SOLO desde el panel de admin (marcar un pedido como señado o
+--     pagado, entregarlo, o ajuste manual). La única excepción es el sello de bienvenida,
+--     que se puede apagar. Un mismo pedido suma como máximo 1 sello.
 --   * Cada cliente ve solo sus datos; los admins ven todo (Row Level Security).
 --   * Nadie escribe directo en tarjetas, premios ni movimientos: todo pasa por las
 --     funciones de más abajo, que verifican que quien las llama sea admin.
@@ -137,6 +138,11 @@ create table if not exists public.pedidos (
 );
 create index if not exists pedidos_estado_idx  on public.pedidos (estado, creado_en);
 create index if not exists pedidos_cliente_idx on public.pedidos (cliente_id);
+
+-- Estado de pago: lo marca el equipo desde el panel. sin_pago → senado → pagado (no se puede volver atrás).
+alter table public.pedidos add column if not exists pago_estado text not null default 'sin_pago'
+  check (pago_estado in ('sin_pago', 'senado', 'pagado'));
+alter table public.pedidos add column if not exists pago_marcado_en timestamptz;
 
 create table if not exists public.tarjetas (
   id            uuid primary key default gen_random_uuid(),
@@ -461,6 +467,8 @@ begin
 
   if ped.cliente_id is null then
     motivo := 'sin_cuenta';
+  elsif ped.sello_otorgado then
+    motivo := 'sello_ya_sumado';          -- ya se sumó al marcar el pago: no se duplica
   elsif ped.total < cfg.compra_minima then
     motivo := 'compra_menor_al_minimo';
   else
@@ -470,6 +478,60 @@ begin
   end if;
 
   return jsonb_build_object('codigo', ped.codigo, 'resultado', motivo, 'tarjeta', res);
+end;
+$$;
+
+-- Admin: marcar un pedido como señado o pagado completo. Si el cliente tiene cuenta, el total llega a la
+-- compra mínima y el pedido todavía no sumó sello, se le suma 1 (una sola vez por pedido).
+create or replace function public.marcar_pago(p_pedido uuid, p_estado text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  ped     public.pedidos%rowtype;
+  cfg     public.fidelidad_config%rowtype;
+  mail    text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  res     jsonb := null;
+  motivo  text;
+begin
+  if not public.es_admin() then
+    raise exception 'sin permiso';
+  end if;
+  if p_estado is null or p_estado not in ('senado', 'pagado') then
+    raise exception 'estado de pago inválido';
+  end if;
+  select * into cfg from public.fidelidad_config where id = 1;
+  select * into ped from public.pedidos where id = p_pedido for update;
+  if not found then
+    raise exception 'pedido no encontrado';
+  end if;
+  if ped.estado <> 'pendiente' then
+    raise exception 'El pedido ya estaba %', ped.estado;
+  end if;
+  if ped.pago_estado = 'pagado' then
+    raise exception 'El pedido ya figura como pagado completo';
+  end if;
+  if ped.pago_estado = p_estado then
+    raise exception 'El pedido ya figura como señado';
+  end if;
+
+  update public.pedidos set pago_estado = p_estado, pago_marcado_en = now() where id = ped.id;
+
+  if ped.cliente_id is null then
+    motivo := 'sin_cuenta';
+  elsif ped.sello_otorgado then
+    motivo := 'sello_ya_sumado';
+  elsif ped.total < cfg.compra_minima then
+    motivo := 'compra_menor_al_minimo';
+  else
+    res := public.sumar_sello_interno(ped.cliente_id, 'pedido', ped.id, mail, ped.codigo);
+    update public.pedidos set sello_otorgado = true where id = ped.id;
+    motivo := 'sello_sumado';
+  end if;
+
+  return jsonb_build_object('codigo', ped.codigo, 'pago', p_estado, 'resultado', motivo, 'tarjeta', res);
 end;
 $$;
 
@@ -637,12 +699,14 @@ grant execute on function public.borrar_cliente(uuid) to authenticated;
 
 revoke all on function public.completar_perfil(text, text) from public, anon;
 revoke all on function public.entregar_pedido(uuid) from public, anon;
+revoke all on function public.marcar_pago(uuid, text) from public, anon;
 revoke all on function public.cancelar_pedido(uuid) from public, anon;
 revoke all on function public.ajustar_sellos(uuid, integer, text) from public, anon;
 revoke all on function public.canjear_premio(uuid) from public, anon;
 revoke all on function public.buscar_clientes(text) from public, anon;
 grant execute on function public.completar_perfil(text, text) to authenticated;
 grant execute on function public.entregar_pedido(uuid) to authenticated;
+grant execute on function public.marcar_pago(uuid, text) to authenticated;
 grant execute on function public.cancelar_pedido(uuid) to authenticated;
 grant execute on function public.ajustar_sellos(uuid, integer, text) to authenticated;
 grant execute on function public.canjear_premio(uuid) to authenticated;

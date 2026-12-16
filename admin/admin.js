@@ -25,6 +25,7 @@
   var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, actualizado_en, actualizado_por }
   var cfg = null;              // configuración de la tarjeta de sellos (tabla fidelidad_config)
   var sinFidelidad = false;    // true si todavía no se corrió supabase/fidelidad.sql
+  var sinPagos = false;        // true si la base todavía no tiene el estado de pago (falta volver a correr fidelidad.sql)
   var pestana = "pedidos";
   var clienteActual = null;
   var ultimaCargaPedidos = 0;
@@ -265,7 +266,7 @@
   /* ------------------------------ Pedidos pendientes ------------------------------ */
   function textoAyudaPedidos() {
     $("ayuda-pedidos").textContent = cfg
-      ? "Al tocar \"Entregado\", si el total llega a " + pesos(cfg.compra_minima) + " el cliente suma 1 sello. Revisá el detalle y el total antes de confirmar."
+      ? "Cuando marcás un pedido como señado o pagado, si el total llega a " + pesos(cfg.compra_minima) + " el cliente suma 1 sello (una sola vez por pedido). Revisá el detalle y el total antes de confirmar."
       : "";
   }
 
@@ -274,7 +275,17 @@
     if (sinFidelidad) { avisoSinFidelidad(lista); globo("globo-pedidos", 0); return Promise.resolve(); }
     msg("estado-pedidos", "");
     textoAyudaPedidos();
-    return obtener("/rest/v1/pedidos?select=id,codigo,detalle,total,creado_en,cliente_id,perfiles(nombre,email,whatsapp)&estado=eq.pendiente&order=creado_en.asc&limit=100")
+    var base = "/rest/v1/pedidos?select=id,codigo,detalle,total,creado_en,cliente_id,";
+    var resto = "perfiles(nombre,email,whatsapp)&estado=eq.pendiente&order=creado_en.asc&limit=100";
+    // Si la base todavía no tiene el estado de pago, se pide sin esas columnas y el panel sigue andando (sin los botones de pago).
+    return obtener(base + "pago_estado,sello_otorgado," + resto)
+      .then(function (filas) { sinPagos = false; return filas; }, function (e) {
+        if (e && e.http === 400 && /pago_estado|sello_otorgado/.test(e.message || "")) {
+          sinPagos = true;
+          return obtener(base + resto);
+        }
+        throw e;
+      })
       .then(function (filas) {
         ultimaCargaPedidos = Date.now();
         globo("globo-pedidos", filas.length);
@@ -317,11 +328,34 @@
     c.appendChild(el("pre", "item-detalle", p.detalle));
     c.appendChild(el("p", "item-total", "Total: " + pesos(p.total)));
 
-    var suma = !!p.cliente_id && p.total >= compraMinima();
-    c.appendChild(el("p", "item-nota " + (suma ? "si" : "no"),
+    var pagoEstado = sinPagos ? "sin_pago" : (p.pago_estado || "sin_pago");
+    var yaSello = !!p.sello_otorgado;
+    var suma = !!p.cliente_id && !yaSello && p.total >= compraMinima();
+    c.appendChild(el("p", "item-nota " + (suma || (yaSello && !!p.cliente_id) ? "si" : "no"),
       !p.cliente_id ? "Sin cuenta: no suma sello."
-        : suma ? "Suma 1 sello al entregarlo."
+        : yaSello ? "✓ A este pedido ya se le sumó su sello."
+        : suma ? (sinPagos ? "Suma 1 sello al entregarlo." : "Suma 1 sello cuando lo marques como señado o pagado (o al entregarlo).")
         : "No llega al mínimo de " + pesos(compraMinima()) + ": no suma sello."));
+
+    var botonesPago = [];
+    if (!sinPagos) {
+      var ETIQUETA_PAGO = { sin_pago: "Sin pago registrado todavía", senado: "💵 Seña recibida", pagado: "✅ Pagado completo" };
+      var caja = el("div", "pago-caja");
+      caja.appendChild(el("p", "pago-estado pago-" + pagoEstado, ETIQUETA_PAGO[pagoEstado] || ETIQUETA_PAGO.sin_pago));
+      if (pagoEstado !== "pagado") {
+        var fila = el("div", "botones-par" + (pagoEstado === "sin_pago" ? "" : " uno"));
+        if (pagoEstado === "sin_pago") {
+          var bSen = el("button", "btn btn-claro", "💵 Señado"); bSen.type = "button";
+          bSen.addEventListener("click", function () { marcarPago("senado"); });
+          fila.appendChild(bSen); botonesPago.push(bSen);
+        }
+        var bPag = el("button", "btn btn-claro", "✅ Pagado completo"); bPag.type = "button";
+        bPag.addEventListener("click", function () { marcarPago("pagado"); });
+        fila.appendChild(bPag); botonesPago.push(bPag);
+        caja.appendChild(fila);
+      }
+      c.appendChild(caja);
+    }
 
     // "Pedido listo": abre WhatsApp con el cliente y un mensaje armado para avisarle que ya puede retirarlo / que lo coordinamos.
     var tel = campoDetalle(p.detalle, "Teléfono") || (p.perfiles && p.perfiles.whatsapp) || "";
@@ -348,26 +382,51 @@
     var m = el("p", "item-msg"); m.setAttribute("role", "status");
     c.appendChild(m);
 
-    function bloquear(si) { bEnt.disabled = si; bCan.disabled = si; }
+    function bloquear(si) { bEnt.disabled = si; bCan.disabled = si; botonesPago.forEach(function (b) { b.disabled = si; }); }
+
+    // Texto sobre lo que pasó con el sello, según lo que devolvió la base.
+    function fraseSello(res) {
+      var t = res && res.tarjeta, r = res && res.resultado;
+      if (r === "sello_sumado" && t) {
+        var f = "Sello sumado a " + nombreCliente(p.perfiles) + (t.tarjeta_completada
+          ? ": completó la tarjeta y arrancó una nueva."
+          : " (" + t.sellos + " de " + cantidadSellos() + ").");
+        if (t.premios_nuevos && t.premios_nuevos.length) f += " ¡Ganó un premio! Lo ves en la pestaña Premios.";
+        return f;
+      }
+      if (r === "sello_ya_sumado") return "El sello ya se había sumado antes: no se repite.";
+      if (r === "compra_menor_al_minimo") return "No llegó al mínimo: sin sello.";
+      return "Sin cuenta: sin sello.";
+    }
+
+    function marcarPago(nuevo) {
+      var cuando = nuevo === "senado" ? "señado" : "pagado completo";
+      var texto = "¿Marcar " + p.codigo + " como " + cuando + "?" +
+        (suma ? "\nSe le suma 1 sello a " + nombreCliente(p.perfiles) + "." : yaSello ? "" : "\nNo suma sello.");
+      if (!window.confirm(texto)) return;
+      bloquear(true); m.className = "item-msg"; m.textContent = "Guardando…";
+      rpc("marcar_pago", { p_pedido: p.id, p_estado: nuevo }).then(function (res) {
+        var frase = p.codigo + " marcado como " + cuando + ". " + fraseSello(res);
+        msg("estado-pedidos", frase);
+        cargarPedidos().then(function () { msg("estado-pedidos", frase); });
+        cargarPremios();
+      }).catch(function (e) {
+        var t2 = faltaInstalar(e)
+          ? "Falta actualizar la base de datos: volvé a correr supabase/fidelidad.sql en Supabase (pasos en SUPABASE.md)."
+          : textoError(e);
+        if (!t2) return;
+        m.className = "item-msg malo"; m.textContent = t2; bloquear(false);
+      });
+    }
 
     bEnt.addEventListener("click", function () {
       var texto = "¿Marcar " + p.codigo + " como entregado?" +
-        (suma ? "\nSe le suma 1 sello a " + nombreCliente(p.perfiles) + "." : "\nNo suma sello.");
+        (suma ? "\nSe le suma 1 sello a " + nombreCliente(p.perfiles) + "." : yaSello ? "\nSu sello ya se sumó antes." : "\nNo suma sello.") +
+        (!sinPagos && pagoEstado === "sin_pago" ? "\n\nOJO: este pedido no figura como señado ni pagado." : "");
       if (!window.confirm(texto)) return;
       bloquear(true); m.className = "item-msg"; m.textContent = "Guardando…";
       rpc("entregar_pedido", { p_pedido: p.id }).then(function (res) {
-        var t = res && res.tarjeta;
-        var frase = p.codigo + " entregado. ";
-        if (res && res.resultado === "sello_sumado" && t) {
-          frase += "Sello sumado a " + nombreCliente(p.perfiles) + (t.tarjeta_completada
-            ? ": completó la tarjeta y arrancó una nueva."
-            : " (" + t.sellos + " de " + cantidadSellos() + ").");
-          if (t.premios_nuevos && t.premios_nuevos.length) frase += " ¡Ganó un premio! Lo ves en la pestaña Premios.";
-        } else if (res && res.resultado === "compra_menor_al_minimo") {
-          frase += "No llegó al mínimo: sin sello.";
-        } else {
-          frase += "Sin cuenta: sin sello.";
-        }
+        var frase = p.codigo + " entregado. " + fraseSello(res);
         if (c.parentNode) c.parentNode.removeChild(c);
         msg("estado-pedidos", frase);
         cargarPedidos().then(function () { msg("estado-pedidos", frase); });
@@ -379,7 +438,9 @@
     });
 
     bCan.addEventListener("click", function () {
-      if (!window.confirm("¿Cancelar el pedido " + p.codigo + "? No suma sello y sale de la lista.")) return;
+      var texto = "¿Cancelar el pedido " + p.codigo + "? No suma sello y sale de la lista." +
+        (yaSello ? "\n\nOJO: a este pedido ya se le sumó 1 sello. Si corresponde, restalo desde Clientes." : "");
+      if (!window.confirm(texto)) return;
       bloquear(true); m.className = "item-msg"; m.textContent = "Guardando…";
       rpc("cancelar_pedido", { p_pedido: p.id }).then(function () {
         if (c.parentNode) c.parentNode.removeChild(c);

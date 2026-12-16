@@ -3,8 +3,8 @@
 Supabase es la base de datos y el sistema de cuentas de la página. Es gratis (plan Free). Con esto funciona:
 
 - **Abrir y cerrar los pedidos** desde `/admin`, sin tocar código.
-- **Tarjeta de sellos:** los clientes pueden crear una cuenta (con email y contraseña, o con Google), ver su tarjeta en `/mi-tarjeta` y sumar sellos con cada pedido entregado.
-- **Panel `/admin`:** Fran y Abril ven los pedidos pendientes, los marcan como entregados (suma el sello), ajustan sellos a mano, entregan premios y cambian la configuración.
+- **Tarjeta de sellos:** los clientes pueden crear una cuenta (con email y contraseña, o con Google), ver su tarjeta en `/mi-tarjeta` y sumar sellos con cada pedido señado o pagado.
+- **Panel `/admin`:** Fran y Abril ven los pedidos pendientes, los marcan como señados o pagados (suma el sello), les avisan por WhatsApp que están listos y los marcan como entregados, ajustan sellos a mano, entregan premios y cambian la configuración.
 
 Reglas que garantiza la base de datos (no el navegador):
 
@@ -164,7 +164,7 @@ Notas:
 1. En una ventana privada abrí `https://bakemyday-cba.vercel.app/mi-tarjeta/` y creá una cuenta con tu email.
 2. Te tiene que llegar el mail de confirmación (mirá también Spam). Tocá el enlace: tiene que abrir "Mi tarjeta" con **1 sello** de bienvenida.
 3. En la página principal, armá un pedido y enviá: arriba del formulario dice "Estás pidiendo con tu cuenta", y el mensaje de WhatsApp trae un código `BMD-####`.
-4. En `/admin` → **Pedidos** tiene que aparecer pendiente. Tocá **Entregado**: el cliente suma el sello (si el pedido supera la compra mínima).
+4. En `/admin` → **Pedidos** tiene que aparecer pendiente. Tocá **Señado** o **Pagado completo**: el cliente suma el sello (si el pedido supera la compra mínima). Después podés tocar **Entregado**: no suma un segundo sello.
 5. En "Mi tarjeta" (botón **Actualizar**) tiene que aparecer el sello nuevo.
 6. Probá también **Ingresar con Google** desde Chrome y **Olvidé mi contraseña**.
 7. Para limpiar la prueba: **Authentication** → **Users** → buscá tu cuenta de prueba → **⋯** → **Delete user**.
@@ -173,8 +173,12 @@ Notas:
 
 Entrá escribiendo `https://bakemyday-cba.vercel.app/admin` (no hay ningún enlace desde la página pública) con tu email y contraseña de admin.
 
-- **Pedidos:** lista de pedidos de clientes con cuenta que todavía no se entregaron. **Antes de tocar "Entregado", controlá el detalle y el total** y que la seña haya llegado: el total lo manda el navegador del cliente, así que esa revisión es lo que evita sellos de más. **Cancelar** descarta el pedido sin sellos.
-- **Clientes:** buscar por nombre, email o WhatsApp; ver la tarjeta, sumar o restar un sello a mano (con una nota opcional, por ejemplo para pedidos que llegaron por WhatsApp sin cuenta) y ver el historial.
+- **Pedidos:** lista de pedidos pendientes, con o sin cuenta. En cada uno:
+  - **Señado / Pagado completo:** marcá cuando llegó la plata. Si el cliente tiene cuenta y el total llega a la compra mínima, **ahí se le suma el sello** (una sola vez por pedido, aunque después pase de señado a pagado y lo entregues). Se pide confirmación antes. **Antes de marcar, controlá el detalle, el total y que el dinero haya llegado**: el total lo manda el navegador del cliente, así que esa revisión es lo que evita sellos de más.
+  - **Pedido listo:** abre WhatsApp con el cliente y un mensaje armado para avisarle que ya puede retirarlo o que se coordina el envío.
+  - **Entregado:** cierra el pedido. Si todavía no se había sumado el sello (nunca se marcó el pago), se suma en ese momento. Avisa si el pedido no figura como señado ni pagado.
+  - **Cancelar** descarta el pedido. Si ya se le había sumado el sello, no se resta solo: restalo a mano desde **Clientes**.
+  - Si ves "Falta actualizar la base de datos", corré otra vez [`supabase/fidelidad.sql`](supabase/fidelidad.sql) completo en el SQL Editor (no borra datos).
 - **Premios:** premios disponibles para entregar (códigos `PRM-####`) y los últimos canjeados. Se marcan como canjeados al entregarlos.
 - **Ajustes:** interruptor de pedidos abiertos/cerrados con su mensaje; y la configuración de la tarjeta (cantidad de sellos, compra mínima, sello de bienvenida y premios por sello). Los cambios valen para los sellos que se sumen desde ese momento.
 
