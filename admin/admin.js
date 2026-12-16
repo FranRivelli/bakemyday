@@ -205,11 +205,15 @@
   // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp.
   function mensajeListo(p) {
     var d = p.detalle || "";
-    var nombre = (campoDetalle(d, "Nombre") || (p.perfiles && p.perfiles.nombre) || "").split(/\s+/)[0];
+    // El nombre se usa completo, tal cual lo escribió el cliente: no se puede saber si puso "Nombre Apellido" o "Apellido Nombre".
+    var nombre = (campoDetalle(d, "Nombre") || (p.perfiles && p.perfiles.nombre) || "").replace(/\s+/g, " ").trim();
     var entrega = campoDetalle(d, "Entrega"), fecha = campoDetalle(d, "Fecha"), pago = campoDetalle(d, "Pago del saldo");
     var envio = /^env/i.test(entrega);
     var senia = pesosDe(campoDetalle(d, "Seña[^:\\n]*"));
-    var saldo = senia === null ? null : Math.max(0, p.total - senia);
+    // Qué falta pagar depende de lo que se marcó en el panel: pagado completo = nada; señado = total menos la seña;
+    // sin pago marcado = no se dice ningún monto (mejor no afirmar algo que puede no ser cierto).
+    var pagoEstado = p.pago_estado || "sin_pago";
+    var saldo = pagoEstado === "pagado" ? 0 : (pagoEstado === "senado" && senia !== null ? Math.max(0, p.total - senia) : null);
 
     var l = [];
     l.push("¡Hola" + (nombre ? " " + nombre : "") + "! 🎄");
@@ -224,7 +228,10 @@
       if (entrega) l.push("📍 " + entrega);
     }
     if (fecha) l.push("🗓️ " + fecha);
-    if (saldo !== null) {
+    if (saldo === 0) {
+      l.push("");
+      l.push("✅ Tu pedido ya está abonado" + (envio ? ", solo queda el costo del envío" : ", no tenés que pagar nada al retirarlo") + ".");
+    } else if (saldo !== null) {
       l.push("");
       l.push("💰 Te queda por abonar *" + pesos(saldo) + "*" + (pago ? " (" + pago.toLowerCase() + ")" : "") + (envio ? ", más el envío" : "") + ".");
     }
