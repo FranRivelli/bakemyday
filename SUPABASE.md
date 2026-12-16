@@ -175,6 +175,7 @@ Entrá escribiendo `https://bakemyday-cba.vercel.app/admin` (no hay ningún enla
 
 - **Pedidos:** lista de pedidos pendientes, con o sin cuenta. En cada uno:
   - **Señado / Pagado completo:** marcá cuando llegó la plata. Si el cliente tiene cuenta y el total llega a la compra mínima, **ahí se le suma el sello** (una sola vez por pedido, aunque después pase de señado a pagado y lo entregues). Se pide confirmación antes. **Antes de marcar, controlá el detalle, el total y que el dinero haya llegado**: el total lo manda el navegador del cliente, así que esa revisión es lo que evita sellos de más.
+  - **Efectivo:** en el formulario el efectivo solo se puede elegir si el cliente retira (con envío el saldo es por transferencia). Si elige efectivo, tiene que escribir con cuánto paga, y el pedido muestra "Paga en efectivo con: $X (vuelto a preparar: $Y)" para tener el cambio listo.
   - **Pedido listo:** abre WhatsApp con el cliente y un mensaje armado para avisarle que ya puede retirarlo o que se coordina el envío.
   - **Entregado:** cierra el pedido. Si todavía no se había sumado el sello (nunca se marcó el pago), se suma en ese momento. Avisa si el pedido no figura como señado ni pagado.
   - **Cancelar** descarta el pedido. Si ya se le había sumado el sello, no se resta solo: restalo a mano desde **Clientes**.

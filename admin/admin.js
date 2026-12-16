@@ -202,11 +202,17 @@
     return isNaN(n) ? null : n;
   }
 
+  // Nombre completo que figura en el pedido: "Nombre" + "Apellido" (pedidos nuevos) o solo "Nombre" (pedidos viejos).
+  function nombreDePedido(detalle) {
+    return ((campoDetalle(detalle, "Nombre") || "") + " " + (campoDetalle(detalle, "Apellido") || "")).replace(/\s+/g, " ").trim();
+  }
+
   // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp.
   function mensajeListo(p) {
     var d = p.detalle || "";
-    // El nombre se usa completo, tal cual lo escribió el cliente: no se puede saber si puso "Nombre Apellido" o "Apellido Nombre".
-    var nombre = (campoDetalle(d, "Nombre") || (p.perfiles && p.perfiles.nombre) || "").replace(/\s+/g, " ").trim();
+    // Pedidos nuevos: se saluda solo por el nombre. Pedidos viejos (un solo campo "nombre y apellido"): se usa completo,
+    // porque no se sabe en qué orden lo escribió.
+    var nombre = (campoDetalle(d, "Apellido") ? campoDetalle(d, "Nombre") : nombreDePedido(d) || (p.perfiles && p.perfiles.nombre) || "").replace(/\s+/g, " ").trim();
     var entrega = campoDetalle(d, "Entrega"), fecha = campoDetalle(d, "Fecha"), pago = campoDetalle(d, "Pago del saldo");
     var envio = /^env/i.test(entrega);
     var senia = pesosDe(campoDetalle(d, "Seña[^:\\n]*"));
@@ -325,7 +331,7 @@
 
     // Con cuenta: nombre y contacto de la cuenta. Sin cuenta: lo que la persona escribió en el pedido.
     var contactoPed = p.perfiles || { email: "", whatsapp: campoDetalle(p.detalle, "Teléfono") };
-    c.appendChild(el("p", "item-cliente", p.perfiles ? nombreCliente(p.perfiles) : (campoDetalle(p.detalle, "Nombre") || "Cliente sin cuenta")));
+    c.appendChild(el("p", "item-cliente", p.perfiles ? nombreCliente(p.perfiles) : (nombreDePedido(p.detalle) || "Cliente sin cuenta")));
     if (contactoPed.email || contactoPed.whatsapp) {
       var contacto = el("p", "item-dato");
       if (contactoPed.email) contacto.appendChild(document.createTextNode(contactoPed.email));

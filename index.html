@@ -177,7 +177,7 @@
           <article class="tarjeta">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-cash"/></svg>
             <h3>El resto, al retirar o recibir</h3>
-            <p>El saldo lo abonás en efectivo o por transferencia. Si pediste envío, el costo se suma al saldo y lo coordinamos por WhatsApp.</p>
+            <p>El saldo lo abonás en efectivo (solo si retirás) o por transferencia. Si pediste envío, el saldo y su costo se pagan por transferencia y lo coordinamos por WhatsApp.</p>
           </article>
           <article class="tarjeta">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-clock"/></svg>
@@ -204,7 +204,7 @@
           </details>
           <details>
             <summary>¿Cómo confirmo mi pedido? ¿De cuánto es la seña?</summary>
-            <p>Para confirmar el pedido hay que dejar una seña del <span data-cfg="seniaPorcentaje"></span>% del valor de los productos, por transferencia. Te pasamos el alias por WhatsApp cuando recibimos tu pedido. Sin la seña no empezamos a prepararlo. El resto lo abonás al retirar o recibir, en efectivo o por transferencia (si hay envío, su costo se suma al saldo).</p>
+            <p>Para confirmar el pedido hay que dejar una seña del <span data-cfg="seniaPorcentaje"></span>% del valor de los productos, por transferencia. Te pasamos el alias por WhatsApp cuando recibimos tu pedido. Sin la seña no empezamos a prepararlo. El resto lo abonás al retirar (en efectivo o por transferencia) o al recibir (solo por transferencia); si hay envío, su costo se suma al saldo.</p>
           </details>
           <details>
             <summary>¿Cuánto cuesta el envío?</summary>
@@ -280,10 +280,17 @@
         <!-- Lo completa app.js: avisa si estás pidiendo con tu cuenta (suma sellos) o invita a entrar -->
         <p class="nota-cuenta" id="nota-cuenta" hidden></p>
 
-        <div class="campo">
-          <label for="nombre">Nombre y apellido <span class="req" aria-hidden="true">*</span></label>
-          <input type="text" id="nombre" name="nombre" autocomplete="name" required aria-describedby="err-nombre">
-          <p class="error" id="err-nombre" role="alert"></p>
+        <div class="campo-doble">
+          <div class="campo">
+            <label for="nombre">Nombre <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="nombre" name="nombre" autocomplete="given-name" required aria-describedby="err-nombre">
+            <p class="error" id="err-nombre" role="alert"></p>
+          </div>
+          <div class="campo">
+            <label for="apellido">Apellido <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="apellido" name="apellido" autocomplete="family-name" required aria-describedby="err-apellido">
+            <p class="error" id="err-apellido" role="alert"></p>
+          </div>
         </div>
 
         <div class="campo">
@@ -329,7 +336,14 @@
         <fieldset class="campo" aria-describedby="err-pago">
           <legend>¿Cómo pagás el saldo? <span class="req" aria-hidden="true">*</span></legend>
           <label class="opcion"><input type="radio" name="pago" value="Transferencia"> <span>Transferencia</span></label>
-          <label class="opcion"><input type="radio" name="pago" value="Efectivo"> <span>Efectivo</span></label>
+          <label class="opcion" id="opcion-efectivo"><input type="radio" name="pago" value="Efectivo"> <span>Efectivo <small>(solo si retirás)</small></span></label>
+          <p class="nota" id="nota-efectivo">El efectivo es solo para retiros. Con envío, el saldo se abona por transferencia.</p>
+          <div class="campo" id="campo-efectivo" hidden>
+            <label for="efectivo-monto">¿Con cuánto dinero pagás? <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="efectivo-monto" name="efectivo-monto" inputmode="numeric" autocomplete="off" placeholder="Ej.: 20000" aria-describedby="ayuda-efectivo err-efectivo">
+            <p class="ayuda" id="ayuda-efectivo">Escribí el monto exacto con el que vas a pagar, así tenemos el cambio listo.</p>
+            <p class="error" id="err-efectivo" role="alert"></p>
+          </div>
           <p class="nota" id="nota-pago"><strong>Seña obligatoria:</strong> para confirmar el pedido se transfiere el <span data-cfg="seniaPorcentaje"></span>% del total de productos. Te pasamos el alias por WhatsApp; sin seña no empezamos. El resto se paga al retirar o recibir (si hay envío, se suma al saldo).</p>
           <p class="error" id="err-pago" role="alert"></p>
         </fieldset>

@@ -465,7 +465,7 @@
     }
   }
   function limpiarErrores() {
-    ["nombre", "telefono", "entrega", "direccion", "barrio", "fecha", "franja", "pago", "general"].forEach(function (id) { setError(id, ""); });
+    ["nombre", "apellido", "telefono", "entrega", "direccion", "barrio", "fecha", "franja", "pago", "efectivo", "general"].forEach(function (id) { setError(id, ""); });
   }
 
   function actualizarFechas() {
@@ -555,13 +555,15 @@
         $("#total-envio").hidden = !esEnvio();
         setError("entrega", "");
         if (!esEnvio()) { setError("direccion", ""); setError("barrio", ""); }
+        actualizarEfectivo();
       });
     });
     $$('input[name="pago"]').forEach(function (r) {
-      r.addEventListener("change", function () { setError("pago", ""); });
+      r.addEventListener("change", function () { setError("pago", ""); actualizarEfectivo(); });
     });
+    actualizarEfectivo();
     // Al escribir, se borra el error de ese campo
-    ["nombre", "telefono", "direccion", "barrio", "fecha", "franja"].forEach(function (id) {
+    ["nombre", "apellido", "telefono", "direccion", "barrio", "fecha", "franja", "efectivo-monto"].forEach(function (id) {
       var c = $("#" + id);
       c.addEventListener("input", function () { setError(id, ""); });
       c.addEventListener("change", function () { setError(id, ""); });
@@ -573,12 +575,38 @@
     });
   }
 
+  // Efectivo: solo si retira. Con envío se deshabilita (y si estaba elegido, se pasa a transferencia).
+  // Si paga en efectivo, se pide con cuánto paga para tener el cambio listo.
+  function actualizarEfectivo() {
+    var radio = $('input[name="pago"][value="Efectivo"]');
+    var envio = esEnvio();
+    radio.disabled = envio;
+    $("#opcion-efectivo").classList.toggle("deshabilitada", envio);
+    $("#nota-efectivo").hidden = !envio;
+    if (envio && radio.checked) {
+      radio.checked = false;
+      var t = $('input[name="pago"][value="Transferencia"]'); if (t) t.checked = true;
+    }
+    var efectivo = !envio && radio.checked;
+    $("#campo-efectivo").hidden = !efectivo;
+    if (!efectivo) setError("efectivo", "");
+  }
+  // "20.000", "$ 20000" → 20000. Devuelve null si no es un monto válido.
+  function montoDe(texto) {
+    var t = String(texto || "").replace(/[\s$]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "");
+    return /^\d{1,9}$/.test(t) ? parseInt(t, 10) : null;
+  }
+  // Lo que se paga en mano: el saldo (total con descuento menos la seña que se transfiere).
+  function saldoAPagar() { return totalFinal() - senia(); }
+
   // Devuelve { errores: [[id, mensaje], ...], datos }
   function validar() {
     var errores = [];
     var est = estadoPedidos();
     var datos = {
       nombre: limpiar($("#nombre").value),
+      apellido: limpiar($("#apellido").value),
+      efectivoTexto: limpiar($("#efectivo-monto").value),
       telefono: limpiar($("#telefono").value),
       entrega: ($('input[name="entrega"]:checked') || {}).value || "",
       direccion: limpiar($("#direccion").value),
@@ -595,8 +623,10 @@
       errores.push(["general", "El pedido mínimo es de " + precio(CONFIG.pedidoMinimo) + "."]);
     }
 
-    if (!datos.nombre) errores.push(["nombre", "Ingresá tu nombre y apellido."]);
-    else if (datos.nombre.split(" ").length < 2 || datos.nombre.length < 5) errores.push(["nombre", "Ingresá nombre y apellido."]);
+    if (!datos.nombre) errores.push(["nombre", "Ingresá tu nombre."]);
+    else if (datos.nombre.length < 2) errores.push(["nombre", "Revisá tu nombre."]);
+    if (!datos.apellido) errores.push(["apellido", "Ingresá tu apellido."]);
+    else if (datos.apellido.length < 2) errores.push(["apellido", "Revisá tu apellido."]);
 
     var digitos = datos.telefono.replace(/\D/g, "");
     if (!datos.telefono) errores.push(["telefono", "Ingresá un teléfono de contacto."]);
@@ -615,6 +645,14 @@
     else if (CONFIG.franjasHorarias.indexOf(datos.franja) === -1) errores.push(["franja", "Elegí una de las franjas disponibles."]);
 
     if (!datos.pago) errores.push(["pago", "Elegí el medio de pago."]);
+    else if (datos.pago === "Efectivo" && datos.entrega === "envio") errores.push(["pago", "Con envío el saldo se paga por transferencia."]);
+    else if (datos.pago === "Efectivo" && datos.entrega === "retiro") {
+      var monto = montoDe(datos.efectivoTexto);
+      if (!datos.efectivoTexto) errores.push(["efectivo", "Escribí con cuánto dinero vas a pagar."]);
+      else if (monto === null || monto < 1) errores.push(["efectivo", "Escribí solo el monto en números, por ejemplo 20000."]);
+      else if (carrito.length && monto < saldoAPagar()) errores.push(["efectivo", "Tiene que alcanzar para el saldo: " + precio(saldoAPagar()) + " como mínimo."]);
+      else datos.efectivoMonto = monto;
+    }
 
     return { errores: errores, datos: datos };
   }
@@ -643,12 +681,13 @@
       out.push("*Saldo:* " + precio(saldo) + (d.entrega === "envio" ? " _(+ envío)_" : "") + " — al " + (d.entrega === "envio" ? "recibir" : "retirar"));
     }
     out.push("");
-    out.push("*Nombre:* " + d.nombre);
+    out.push("*Nombre:* " + d.nombre + " " + d.apellido);
     out.push("*Teléfono:* " + d.telefono);
     out.push("📍 *Entrega:* " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
     out.push("📅 *Fecha:* " + fechaCorta(d.fecha));
     out.push("*Horario:* " + d.franja);
     out.push("*Pago del saldo:* " + d.pago);
+    if (d.efectivoMonto) out.push("💵 *Pago en efectivo con:* " + precio(d.efectivoMonto) + " _(vuelto: " + precio(d.efectivoMonto - saldoAPagar()) + ")_");
     if (d.notas) out.push("*Notas:* " + d.notas);
     out.push("");
     out.push("🎁 _Pasame el alias para transferir la seña y confirmar el pedido. ¡Gracias!_");
@@ -666,6 +705,7 @@
       var primero = r.errores[0][0];
       var destino = primero === "entrega" ? $('input[name="entrega"]') :
                     primero === "pago" ? $('input[name="pago"]') :
+                    primero === "efectivo" ? $("#efectivo-monto") :
                     primero === "general" ? $("#err-general") : $("#" + primero);
       if (destino) {
         destino.scrollIntoView({ block: "center", behavior: reducirMovimiento ? "auto" : "smooth" });
@@ -741,10 +781,12 @@
     if (CONFIG.seniaPorcentaje > 0) out.push("Seña " + CONFIG.seniaPorcentaje + "%: " + precio(senia()));
     out.push("");
     out.push("Nombre: " + d.nombre);
+    out.push("Apellido: " + d.apellido);
     out.push("Teléfono: " + d.telefono);
     out.push("Entrega: " + (d.entrega === "envio" ? "Envío a " + d.direccion + ", " + d.barrio : "Retiro en " + CONFIG.retiro.barrio));
     out.push("Fecha: " + fechaCorta(d.fecha) + " · " + d.franja);
     out.push("Pago del saldo: " + d.pago);
+    if (d.efectivoMonto) out.push("Paga en efectivo con: " + precio(d.efectivoMonto) + " (vuelto a preparar: " + precio(d.efectivoMonto - saldoAPagar()) + ")");
     if (d.notas) out.push("Notas: " + d.notas);
     var t = out.join("\n");
     return t.length > 3900 ? t.slice(0, 3890) + "…" : t;
@@ -958,7 +1000,12 @@
     BMD_CUENTA.obtener("/rest/v1/perfiles?select=nombre,whatsapp&id=eq." + encodeURIComponent(yo.id))
       .then(function (f) {
         var p = f && f[0]; if (!p) return;
-        if (p.nombre && !$("#nombre").value) $("#nombre").value = p.nombre;
+        // El perfil guarda un solo nombre: se parte en la primera palabra y el resto (se puede corregir a mano)
+        if (p.nombre && !$("#nombre").value && !$("#apellido").value) {
+          var partes = p.nombre.trim().split(/\s+/);
+          $("#nombre").value = partes[0] || "";
+          $("#apellido").value = partes.slice(1).join(" ");
+        }
         if (p.whatsapp && !$("#telefono").value) $("#telefono").value = p.whatsapp;
       })
       .catch(function () { /* si no se puede, el cliente completa los datos a mano */ });

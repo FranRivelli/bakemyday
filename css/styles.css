@@ -479,6 +479,15 @@ a { color: var(--rojo); }
 .total-senia[hidden] { display: none; }
 .total-fila + .btn { margin-top: .6rem; }
 
+/* Nombre y apellido lado a lado; efectivo */
+.campo-doble { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.campo-doble .campo { min-width: 0; }
+@media (max-width: 340px) { .campo-doble { grid-template-columns: 1fr; gap: 0; } }
+.opcion.deshabilitada { opacity: .55; cursor: not-allowed; }
+.opcion small { font-weight: 400; color: var(--choco-suave); }
+#nota-efectivo[hidden], #campo-efectivo[hidden] { display: none; }
+#campo-efectivo { margin-top: .6rem; }
+
 /* Premio ganado y código promocional (carrito) */
 .promo-bloque { margin: 0 0 1.25rem; display: flex; flex-direction: column; gap: .8rem; }
 .promo-bloque[hidden], .premio-uso[hidden], .descuento-fila[hidden] { display: none; }
