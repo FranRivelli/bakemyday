@@ -176,10 +176,19 @@
     if (d.length === 10) d = "549" + d;                        // número argentino sin código de país
     return d;
   }
+  // ¿Es un celular/tablet? (táctil o con "Mobile" en el navegador)
+  function esCelular() {
+    var tactil = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    return tactil || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  }
+  // Sin mensaje: wa.me. Con mensaje: en celulares wa.me (abre la app) y en computadoras WhatsApp Web, porque la app de
+  // WhatsApp de Windows rompe los emojis de los mensajes precargados (se ven como "�"). Igual que en la página pública.
   function enlaceWhatsApp(num, texto) {
     var d = numeroWhatsApp(num);
     if (!d) return "";
-    return "https://wa.me/" + d + (texto ? "?text=" + encodeURIComponent(texto) : "");
+    if (!texto) return "https://wa.me/" + d;
+    var q = "text=" + encodeURIComponent(texto);
+    return esCelular() ? "https://wa.me/" + d + "?" + q : "https://web.whatsapp.com/send?phone=" + d + "&" + q;
   }
 
   // Lee una línea "Clave: valor" del texto del pedido (el que arma la página al enviar).
