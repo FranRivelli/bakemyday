@@ -163,6 +163,9 @@ input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:fo
 .movs .mas { color: var(--acebo); font-weight: 600; }
 .movs .menos { color: var(--rojo); font-weight: 600; }
 .canjeados { margin-top: 1.2rem; }
+.canjeados summary::before { content: "▸"; display: inline-block; width: 1.1rem; }
+.canjeados[open] summary::before { content: "▾"; }
+.canjeados summary::-webkit-details-marker { display: none; }
 .canjeados summary { cursor: pointer; font-weight: 600; color: var(--choco-suave); min-height: 44px; display: flex; align-items: center; }
 
 /* ---------- Formulario de la tarjeta de sellos ---------- */

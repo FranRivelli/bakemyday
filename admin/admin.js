@@ -207,6 +207,10 @@
     return ((campoDetalle(detalle, "Nombre") || "") + " " + (campoDetalle(detalle, "Apellido") || "")).replace(/\s+/g, " ").trim();
   }
 
+  // Dónde se retira (para el mensaje de "pedido listo"). Si cambia la dirección, se cambia acá.
+  var RETIRO_DIRECCION = "Bv. San Juan 550";
+  var RETIRO_MAPS = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Bv. San Juan 550, Córdoba, Argentina");
+
   // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp.
   function mensajeListo(p) {
     var d = p.detalle || "";
@@ -231,7 +235,8 @@
       l.push("Coordinamos el envío por acá, así te lo llevamos sin problema.");
     } else {
       l.push("Ya podés pasar a retirarlo 😊");
-      if (entrega) l.push("📍 " + entrega);
+      l.push("📍 Retiro en " + RETIRO_DIRECCION);
+      l.push("🗺️ Cómo llegar: " + RETIRO_MAPS);
     }
     if (fecha) l.push("🗓️ " + fecha);
     if (saldo === 0) {
@@ -483,7 +488,7 @@
     msg("estado-premios", "");
     return Promise.all([
       obtener("/rest/v1/premios?select=id,codigo,sello,premio,creado_en,cliente_id,perfiles(nombre,email,whatsapp)&estado=eq.disponible&order=creado_en.asc&limit=100"),
-      obtener("/rest/v1/premios?select=codigo,premio,canjeado_en,perfiles(nombre,email)&estado=eq.canjeado&order=canjeado_en.desc&limit=10")
+      obtener("/rest/v1/premios?select=codigo,premio,canjeado_en,canjeado_por,perfiles(nombre,email)&estado=eq.canjeado&order=canjeado_en.desc&limit=10")
     ]).then(function (res) {
       globo("globo-premios", res[0].length);
       vaciar(lista);
@@ -492,7 +497,7 @@
       vaciar(canj);
       if (!res[1].length) canj.appendChild(el("li", "", "Todavía no se canjeó ninguno."));
       res[1].forEach(function (pr) {
-        canj.appendChild(el("li", "", pr.codigo + " · " + pr.premio + " · " + nombreCliente(pr.perfiles) + " · " + textoFecha(pr.canjeado_en)));
+        canj.appendChild(el("li", "", pr.codigo + " · " + pr.premio + " · " + nombreCliente(pr.perfiles) + " · " + textoFecha(pr.canjeado_en) + (/^pedido /.test(pr.canjeado_por || "") ? " · en el " + pr.canjeado_por : "")));
       });
     }).catch(function (e) {
       if (faltaInstalar(e)) { sinFidelidad = true; avisoSinFidelidad(lista); return; }
