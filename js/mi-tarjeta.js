@@ -191,7 +191,7 @@
       cod.appendChild(el("strong", "", pr.codigo));
       cod.appendChild(document.createTextNode(disp ? " · ganado el " + textoFecha(pr.creado_en) : " · canjeado el " + textoFecha(pr.canjeado_en || pr.creado_en)));
       c.appendChild(cod);
-      if (disp) c.appendChild(el("p", "premio-ayuda", "Para canjearlo, mostrá este código al retirar tu pedido o avisanos por WhatsApp."));
+      if (disp) c.appendChild(el("p", "premio-ayuda", "Se suma gratis a tu próximo pedido: lo vas a ver al armarlo en la página y elegís si lo usás."));
       lp.appendChild(c);
     });
 

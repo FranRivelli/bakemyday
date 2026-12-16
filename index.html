@@ -269,6 +269,12 @@
       <ul class="carrito-items" id="carrito-items"></ul>
       <p class="subtotal" id="subtotal-fila" hidden>Subtotal <strong id="subtotal">$0</strong></p>
 
+      <!-- Premio ganado y código promocional. Lo completa app.js (solo con cuenta; sin cuenta invita a ingresar). -->
+      <div class="promo-bloque" id="bloque-promo" hidden>
+        <div class="premio-uso" id="premio-uso" hidden></div>
+        <div class="codigo-promo" id="codigo-promo-caja"></div>
+      </div>
+
       <form id="form-pedido" novalidate>
         <h3 class="form-titulo">Tus datos</h3>
         <!-- Lo completa app.js: avisa si estás pidiendo con tu cuenta (suma sellos) o invita a entrar -->
@@ -338,6 +344,10 @@
     </div>
 
     <div class="drawer-foot">
+      <div class="descuento-fila" id="fila-descuento" hidden>
+        <span id="desc-etiqueta">Descuento</span>
+        <strong id="desc-monto">−$0</strong>
+      </div>
       <div class="total-fila">
         <span>Total de productos</span>
         <strong id="total">$0</strong>

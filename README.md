@@ -68,7 +68,8 @@ Toda la configuración (Supabase, mails, Google) está en `SUPABASE.md`; las tab
 - Con cuenta, cada pedido se guarda con un código `BMD-####` que viaja en el mensaje de WhatsApp. Los pedidos sin cuenta también se anotan en segundo plano (sin cliente asociado) para poder avisar por mail; ver `supabase/avisos.sql`.
 - Los sellos **solo los suma una persona del equipo** desde `/admin` (al marcar el pedido como señado o pagado, o si no, al entregarlo; solo si llega a la compra mínima y una sola vez por pedido) o a mano. La única excepción es el sello de bienvenida, que se puede apagar en Ajustes.
 - **Avisos por mail** (pedido nuevo y cuenta nueva) a las direcciones que se configuren, por Brevo; se instalan con `supabase/avisos.sql` y la sección "Avisos por mail" de `SUPABASE.md`. La clave de Brevo vive solo en la base.
-- Los premios tienen código `PRM-####` y se entregan y marcan como canjeados desde `/admin`.
+- Los premios ganados aparecen al armar el pedido y la clienta decide si los suma gratis (queda en el detalle del pedido y en el mensaje de WhatsApp). También se pueden entregar aparte y marcar como canjeados desde `/admin`.
+- **Códigos promocionales** (ej. `LANZAMIENTO` = 10%): se crean en `/admin` → Ajustes; los clientes con cuenta los escriben al pedir y el descuento se aplica al total (y a la seña). Una vez por cuenta. Lo valida la base (`crear_pedido`, `validar_codigo`), no la página.
 - Si falla el guardado del pedido o Supabase se cae, el pedido sale igual por WhatsApp.
 - La cuenta de un cliente se borra a pedido (ver `SUPABASE.md`); sus pedidos quedan anónimos.
 - El repositorio es público: en el código solo hay la clave pública de Supabase. Las claves `service_role`, el secreto de Google y la contraseña SMTP **nunca** van al repo.

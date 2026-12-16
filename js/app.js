@@ -279,8 +279,25 @@
     });
   }
   function totalProductos() { return lineas().reduce(function (s, l) { return s + l.subtotal; }, 0); }
-  // Seña obligatoria: porcentaje del total de productos (el envío no entra: se coordina aparte).
-  function senia() { return Math.ceil(totalProductos() * (CONFIG.seniaPorcentaje || 0) / 100); }
+
+  // Código promocional aplicado (lo validó la base) y premios ganados que la persona puede sumar al pedido.
+  var promo = null;            // { codigo, tipo: "porcentaje"|"monto", valor, compra_minima }
+  var premiosDisp = [];        // [{ id, codigo, sello, premio }]
+  var premiosUsar = {};        // id -> true si decidió usarlo en este pedido
+  function descuentoPromo() {
+    if (!promo) return 0;
+    var sub = totalProductos();
+    if (sub <= 0 || sub < (promo.compra_minima || 0)) return 0;
+    return promo.tipo === "porcentaje" ? Math.floor(sub * promo.valor / 100) : Math.min(promo.valor, sub);
+  }
+  function premiosElegidos() { return premiosDisp.filter(function (p) { return premiosUsar[p.id]; }); }
+  // Total que se paga por los productos: con el descuento ya aplicado.
+  function totalFinal() { return totalProductos() - descuentoPromo(); }
+  // Seña obligatoria: porcentaje del total de productos con descuento (el envío no entra: se coordina aparte).
+  function senia() { return Math.ceil(totalFinal() * (CONFIG.seniaPorcentaje || 0) / 100); }
+  function textoDescuento() {
+    return promo ? (promo.tipo === "porcentaje" ? promo.valor + "% de descuento" : precio(promo.valor) + " de descuento") : "";
+  }
   function totalUnidades() { return carrito.reduce(function (s, it) { return s + it.cant; }, 0); }
 
   function agregar(id, etiqueta, cant) {
@@ -345,9 +362,13 @@
     var hayItems = ls.length > 0;
     $("#carrito-vacio").hidden = hayItems;
     $("#subtotal-fila").hidden = !hayItems;
-    var total = totalProductos();
-    $("#subtotal").textContent = precio(total);
+    var total = totalFinal(), desc = descuentoPromo();
+    $("#subtotal").textContent = precio(totalProductos());
+    $("#fila-descuento").hidden = !hayItems || desc <= 0;
+    $("#desc-etiqueta").textContent = promo ? "Descuento " + promo.codigo + (promo.tipo === "porcentaje" ? " (" + promo.valor + "%)" : "") : "Descuento";
+    $("#desc-monto").textContent = "−" + precio(desc);
     $("#total").textContent = precio(total);
+    renderPromo();
     $("#total-envio").hidden = !esEnvio();
     $("#senia").textContent = precio(senia());
     $("#fila-senia").hidden = !hayItems || !(CONFIG.seniaPorcentaje > 0);
@@ -609,10 +630,15 @@
     lineas().forEach(function (l) {
       out.push("• " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + ") — " + precio(l.subtotal));
     });
+    premiosElegidos().forEach(function (p) { out.push("• 🎁 Premio: " + p.premio + " — gratis"); });
     out.push("");
-    out.push("*Total productos:* " + precio(totalProductos()) + (d.entrega === "envio" ? " _(+ envío a coordinar)_" : ""));
+    if (descuentoPromo() > 0) {
+      out.push("*Subtotal:* " + precio(totalProductos()));
+      out.push("🏷️ *Código " + promo.codigo + " (" + textoDescuento() + "):* −" + precio(descuentoPromo()));
+    }
+    out.push("*Total productos:* " + precio(totalFinal()) + (d.entrega === "envio" ? " _(+ envío a coordinar)_" : ""));
     if (CONFIG.seniaPorcentaje > 0) {
-      var s = senia(), saldo = totalProductos() - s;
+      var s = senia(), saldo = totalFinal() - s;
       out.push("💰 *Seña " + CONFIG.seniaPorcentaje + "% (transferencia):* " + precio(s));
       out.push("*Saldo:* " + precio(saldo) + (d.entrega === "envio" ? " _(+ envío)_" : "") + " — al " + (d.entrega === "envio" ? "recibir" : "retirar"));
     }
@@ -659,9 +685,26 @@
     $("#btn-enviar").disabled = true;
     var espera = el("div", { className: "nota", id: "msg-enviado", role: "status", text: "Registrando tu pedido…" });
     $("#form-pedido").appendChild(espera);
+    var usaExtras = descuentoPromo() > 0 || premiosElegidos().length > 0;
     registrarPedido(d).then(function (res) {
       enviando = false;
       $("#btn-enviar").disabled = !pedidosAbiertos;
+      var esp = $("#msg-enviado"); if (esp) esp.remove();
+      // Con código o premio, WhatsApp solo se abre si la base confirmó el pedido: así no se promete un descuento
+      // o un premio que la base no aplicó.
+      if (res.estado === "rechazado") {
+        setError("general", res.mensaje + " Quitalo o ajustalo y volvé a enviar.");
+        cargarPremiosDisp();   // por si el premio ya se usó en otro pedido
+        $("#err-general").scrollIntoView({ block: "center" });
+        return;
+      }
+      if (usaExtras && res.estado !== "guardado") {
+        setError("general", res.estado === "sesion"
+          ? "Tu sesión venció, así que no pudimos aplicar tu código o tu premio. Ingresá de nuevo desde “Mi tarjeta”, o quitalos para enviar el pedido sin ellos."
+          : "No pudimos aplicar tu código o tu premio en este momento. Probá de nuevo, o quitalos para enviar el pedido sin ellos.");
+        $("#err-general").scrollIntoView({ block: "center" });
+        return;
+      }
       if (res.estado === "sesion") avisarPedidoInvitado(d);   // la sesión venció: igual se anota para el aviso por mail
       abrirWhatsApp(d, res.codigo, res.estado);
     });
@@ -689,7 +732,12 @@
     lineas().forEach(function (l) {
       out.push("- " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + "): " + precio(l.subtotal));
     });
-    out.push("Total productos: " + precio(totalProductos()) + (d.entrega === "envio" ? " (+ envío a coordinar)" : ""));
+    premiosElegidos().forEach(function (p) { out.push("- Premio: " + p.premio + " (gratis)"); });
+    if (descuentoPromo() > 0) {
+      out.push("Subtotal productos: " + precio(totalProductos()));
+      out.push("Descuento código " + promo.codigo + " (" + textoDescuento() + "): -" + precio(descuentoPromo()));
+    }
+    out.push("Total productos: " + precio(totalFinal()) + (d.entrega === "envio" ? " (+ envío a coordinar)" : ""));
     if (CONFIG.seniaPorcentaje > 0) out.push("Seña " + CONFIG.seniaPorcentaje + "%: " + precio(senia()));
     out.push("");
     out.push("Nombre: " + d.nombre);
@@ -702,24 +750,42 @@
     return t.length > 3900 ? t.slice(0, 3890) + "…" : t;
   }
 
-  // Guarda el pedido en la tabla "pedidos". Devuelve siempre { estado, codigo }:
-  //   guardado | sesion (venció la sesión) | fallo (no se pudo guardar)
+  // Guarda el pedido con la función crear_pedido de la base (aplica el código y usa los premios). Devuelve { estado, codigo }:
+  //   guardado | sesion (venció la sesión) | rechazado (la base explica por qué: mensaje) | fallo (no se pudo guardar)
   function registrarPedido(d) {
-    var detalle = detallePedido(d), total = totalProductos();
-    var firma = detalle + "|" + total;
+    var detalle = detallePedido(d), subtotal = totalProductos();
+    var codigoPromo = descuentoPromo() > 0 ? promo.codigo : "";
+    var ids = premiosElegidos().map(function (p) { return p.id; });
+    var firma = detalle + "|" + subtotal + "|" + codigoPromo + "|" + ids.join(",");
     // Si toca "enviar" de nuevo con el mismo pedido, no se duplica: se reutiliza el código.
     if (ultimoPedido && ultimoPedido.firma === firma) return Promise.resolve({ estado: "guardado", codigo: ultimoPedido.codigo });
 
     var yo = BMD_CUENTA.sesion();
     var corte = new Promise(function (resolve) { setTimeout(function () { resolve({ estado: "fallo", codigo: null }); }, 8000); });
-    var guardar = BMD_CUENTA.insertar("pedidos", { cliente_id: yo.id, detalle: detalle, total: total }, "codigo")
-      .then(function (filas) {
-        var codigo = Array.isArray(filas) && filas[0] && /^BMD-\d{4,}$/.test(String(filas[0].codigo)) ? filas[0].codigo : null;
+    function codigoValido(c) { return /^BMD-\d{4,}$/.test(String(c)) ? String(c) : null; }
+    var guardar = BMD_CUENTA.rpc("crear_pedido", { p_detalle: detalle, p_subtotal: subtotal, p_codigo: codigoPromo || null, p_premios: ids })
+      .then(function (res) {
+        var codigo = res && codigoValido(res.codigo);
         if (!codigo) return { estado: "fallo", codigo: null };
         ultimoPedido = { firma: firma, codigo: codigo };
         return { estado: "guardado", codigo: codigo };
       })
-      .catch(function (e) { return { estado: e && e.message === "sesion" ? "sesion" : "fallo", codigo: null }; });
+      .catch(function (e) {
+        if (e && e.message === "sesion") return { estado: "sesion", codigo: null };
+        // La base todavía sin actualizar (no existe crear_pedido): sin código ni premio, se guarda como antes.
+        if (e && (e.http === 404 || e.codigo === "PGRST202") && !codigoPromo && !ids.length) {
+          return BMD_CUENTA.insertar("pedidos", { cliente_id: yo.id, detalle: detalle, total: subtotal }, "codigo")
+            .then(function (filas) {
+              var codigo = Array.isArray(filas) && filas[0] && codigoValido(filas[0].codigo);
+              if (!codigo) return { estado: "fallo", codigo: null };
+              ultimoPedido = { firma: firma, codigo: codigo };
+              return { estado: "guardado", codigo: codigo };
+            })
+            .catch(function (e2) { return { estado: e2 && e2.message === "sesion" ? "sesion" : "fallo", codigo: null }; });
+        }
+        if (e && e.codigo === "P0001" && e.message) return { estado: "rechazado", mensaje: e.message, codigo: null };
+        return { estado: "fallo", codigo: null };
+      });
     return Promise.race([guardar, corte]);
   }
 
@@ -744,6 +810,133 @@
     aviso.scrollIntoView({ block: "center" });
   }
 
+  /* ------------------------------ Código promocional y premio en el pedido ------------------------------ */
+  // Con cuenta: se puede escribir un código promocional (lo valida la base y el descuento se aplica al total) y, si hay
+  // un premio ganado, aparece para sumarlo gratis al pedido. Sin cuenta: se invita a ingresar.
+  var pr = { firmaPremios: null };
+
+  function iniciarCodigos() {
+    if (typeof BMD_CUENTA === "undefined" || !BMD_CUENTA.configurado) return;
+    var caja = $("#codigo-promo-caja");
+    caja.textContent = "";
+
+    pr.invitado = el("p", { className: "nota-cuenta" }, [
+      document.createTextNode("¿Tenés un código promocional o un premio ganado? "),
+      el("a", { href: "mi-tarjeta/", text: "Ingresá a tu cuenta" }),
+      document.createTextNode(" para usarlo en este pedido.")
+    ]);
+
+    pr.input = el("input", { type: "text", id: "codigo-promo", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "30", "aria-describedby": "codigo-msg" });
+    pr.boton = el("button", { type: "button", className: "btn btn-claro", text: "Aplicar" });
+    pr.msg = el("p", { className: "codigo-msg", id: "codigo-msg", role: "status", "aria-live": "polite" });
+    pr.form = el("div", {}, [
+      el("label", { "for": "codigo-promo", text: "¿Tenés un código promocional?" }),
+      el("div", { className: "codigo-fila" }, [pr.input, pr.boton]),
+      pr.msg
+    ]);
+
+    pr.aplicadoTexto = el("div", {});
+    pr.quitar = el("button", { type: "button", className: "quitar-codigo", text: "Quitar" });
+    pr.aplicado = el("div", { className: "codigo-aplicado" }, [pr.aplicadoTexto, pr.quitar]);
+
+    [pr.invitado, pr.form, pr.aplicado].forEach(function (n) { caja.appendChild(n); });
+
+    pr.boton.addEventListener("click", aplicarCodigo);
+    pr.input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); aplicarCodigo(); } });
+    pr.quitar.addEventListener("click", function () { promo = null; renderCarrito(); });
+  }
+
+  function msgCodigo(texto, malo) { pr.msg.textContent = texto || ""; pr.msg.classList.toggle("malo", !!malo); }
+
+  function aplicarCodigo() {
+    var txt = limpiar(pr.input.value).toUpperCase();
+    if (!txt) { msgCodigo("Escribí tu código.", true); return; }
+    if (!cuentaActiva()) return;
+    pr.boton.disabled = true; msgCodigo("Revisando…");
+    BMD_CUENTA.rpc("validar_codigo", { p_codigo: txt, p_subtotal: totalProductos() })
+      .then(function (res) {
+        if (res && res.ok) {
+          promo = { codigo: res.codigo, tipo: res.tipo, valor: res.valor, compra_minima: res.compra_minima || 0 };
+          pr.input.value = ""; msgCodigo("");
+          renderCarrito();
+        } else {
+          msgCodigo((res && res.mensaje) || "Ese código no es válido.", true);
+        }
+      })
+      .catch(function (e) {
+        if (e && e.message === "sesion") msgCodigo("Tu sesión venció. Ingresá de nuevo desde “Mi tarjeta”.", true);
+        else if (e && (e.http === 404 || e.codigo === "PGRST202")) msgCodigo("Los códigos promocionales todavía no están disponibles.", true);
+        else msgCodigo("No pudimos revisar el código. Probá de nuevo.", true);
+      })
+      .then(function () { pr.boton.disabled = false; });
+  }
+
+  // Premios que el cliente ganó y todavía no usó. Por defecto se suman al pedido; puede destildarlos para guardarlos.
+  function cargarPremiosDisp() {
+    if (!cuentaActiva()) return Promise.resolve();
+    return BMD_CUENTA.obtener("/rest/v1/premios?select=id,codigo,sello,premio&estado=eq.disponible&order=creado_en.asc&limit=10")
+      .then(function (filas) {
+        var antes = premiosUsar;
+        premiosDisp = Array.isArray(filas) ? filas : [];
+        premiosUsar = {};
+        premiosDisp.forEach(function (p) { premiosUsar[p.id] = antes[p.id] === undefined ? true : antes[p.id]; });
+        renderCarrito();
+      })
+      .catch(function () { /* si no se pueden leer, el pedido sigue sin premio */ });
+  }
+
+  function firmaPremios() { return premiosDisp.map(function (p) { return p.id + ":" + (premiosUsar[p.id] ? 1 : 0); }).join("|"); }
+
+  function renderPromo() {
+    var bloque = $("#bloque-promo");
+    if (!pr.form) { bloque.hidden = true; return; }
+    var conCuenta = cuentaActiva();
+    if (!conCuenta) { promo = null; premiosDisp = []; premiosUsar = {}; }
+    bloque.hidden = !carrito.length;
+
+    // Premios ganados
+    var cajaP = $("#premio-uso");
+    cajaP.hidden = !premiosDisp.length;
+    if (premiosDisp.length && firmaPremios() !== pr.firmaPremios) {
+      cajaP.textContent = "";
+      cajaP.appendChild(el("h4", { text: premiosDisp.length > 1 ? "¡Ganaste premios!" : "¡Ganaste un premio!" }));
+      premiosDisp.forEach(function (p) {
+        var cb = el("input", { type: "checkbox" });
+        cb.checked = !!premiosUsar[p.id];
+        cb.addEventListener("change", function () {
+          premiosUsar[p.id] = cb.checked;
+          pr.firmaPremios = firmaPremios();   // no se redibuja: se conserva el foco
+          renderCarrito();
+        });
+        var txt = el("span", { text: "Sumar a este pedido: " + p.premio + " (gratis)" }, [
+          el("small", { text: cb.checked ? "Lo sumamos gratis a tu pedido." : "Queda guardado para tu próximo pedido." })
+        ]);
+        cajaP.appendChild(el("label", {}, [cb, txt]));
+      });
+      pr.firmaPremios = firmaPremios();
+    } else if (premiosDisp.length) {
+      // El texto chico depende de si está tildado
+      $$("#premio-uso label").forEach(function (lab, i) {
+        var p = premiosDisp[i], sm = $("small", lab);
+        if (p && sm) sm.textContent = premiosUsar[p.id] ? "Lo sumamos gratis a tu pedido." : "Queda guardado para tu próximo pedido.";
+      });
+    }
+    if (!premiosDisp.length) pr.firmaPremios = null;
+
+    // Código promocional
+    pr.invitado.hidden = conCuenta;
+    pr.form.hidden = !conCuenta || !!promo;
+    pr.aplicado.hidden = !(conCuenta && promo);
+    if (promo) {
+      var falta = (promo.compra_minima || 0) - totalProductos();
+      pr.aplicadoTexto.textContent = "";
+      pr.aplicadoTexto.appendChild(document.createTextNode("🏷️ " + promo.codigo));
+      pr.aplicadoTexto.appendChild(el("small", { text: falta > 0
+        ? "Sumá " + precio(falta) + " más para usar este código (pedido mínimo " + precio(promo.compra_minima) + ")."
+        : textoDescuento() }));
+    }
+  }
+
   // Avisa si el cliente está pidiendo con su cuenta y le completa el nombre y el teléfono si los dejó vacíos.
   function iniciarCuenta() {
     var nota = $("#nota-cuenta");
@@ -759,8 +952,9 @@
       return;
     }
     nota.className = "nota-cuenta con-cuenta";
-    nota.textContent = "Estás pidiendo con tu cuenta (" + yo.email + "): este pedido suma a tu tarjeta de sellos cuando te lo entreguemos.";
+    nota.textContent = "Estás pidiendo con tu cuenta (" + yo.email + "): este pedido suma a tu tarjeta de sellos cuando lo pagues.";
     nota.hidden = false;
+    cargarPremiosDisp();
     BMD_CUENTA.obtener("/rest/v1/perfiles?select=nombre,whatsapp&id=eq." + encodeURIComponent(yo.id))
       .then(function (f) {
         var p = f && f[0]; if (!p) return;
@@ -827,6 +1021,7 @@
     guardarCarrito();
     iniciarDrawer();
     iniciarFormulario();
+    iniciarCodigos();
     iniciarCuenta();
     iniciarPromo();
     renderCarrito();

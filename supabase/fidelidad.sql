@@ -184,6 +184,30 @@ create table if not exists public.premios (
 );
 create index if not exists premios_cliente_idx on public.premios (cliente_id, estado);
 
+-- Un premio se usa en un pedido (se canjea solo al hacer el pedido); si el pedido se cancela, vuelve a quedar disponible.
+alter table public.premios add column if not exists pedido_id uuid references public.pedidos (id) on delete set null;
+
+-- Códigos promocionales (ej. LANZAMIENTO = 10% de descuento). Los crea el equipo desde el panel.
+-- Solo los admins pueden ver esta tabla: los clientes validan un código escribiéndolo (función validar_codigo).
+create table if not exists public.codigos_promo (
+  id            uuid primary key default gen_random_uuid(),
+  codigo        text not null unique check (codigo ~ '^[A-Z0-9_-]{3,30}$'),
+  tipo          text not null check (tipo in ('porcentaje', 'monto')),     -- % de descuento o monto fijo en pesos
+  valor         integer not null check (valor > 0),
+  compra_minima integer not null default 0 check (compra_minima >= 0),    -- el pedido tiene que llegar a este subtotal
+  vence_en      timestamptz,                                              -- null = no vence
+  max_usos      integer check (max_usos is null or max_usos > 0),         -- null = sin tope de usos
+  activo        boolean not null default true,
+  creado_en     timestamptz not null default now(),
+  creado_por    text default lower(coalesce(auth.jwt() ->> 'email', '')),
+  check (tipo <> 'porcentaje' or valor <= 100)
+);
+
+-- Descuento y código usados en cada pedido (el total del pedido ya es el final, con descuento)
+alter table public.pedidos add column if not exists codigo_promo text;
+alter table public.pedidos add column if not exists descuento integer not null default 0 check (descuento >= 0);
+create index if not exists pedidos_codigo_promo_idx on public.pedidos (codigo_promo) where codigo_promo is not null;
+
 -- Códigos BMD-#### y PRM-####: los asigna la base (el navegador no puede elegirlos)
 create or replace function public.pedido_antes_de_insertar()
 returns trigger
@@ -535,6 +559,140 @@ begin
 end;
 $$;
 
+-- Evalúa un código promocional para una cuenta y un subtotal. Función INTERNA (la web usa validar_codigo y crear_pedido).
+create or replace function public.evaluar_codigo(p_uid uuid, p_codigo text, p_subtotal integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c      public.codigos_promo%rowtype;
+  v_cod  text := upper(btrim(coalesce(p_codigo, '')));
+  v_desc integer;
+  v_usos integer;
+begin
+  if v_cod = '' then
+    return jsonb_build_object('ok', false, 'mensaje', 'Escribí tu código.');
+  end if;
+  select * into c from public.codigos_promo where codigo = v_cod;
+  if not found or not c.activo then
+    return jsonb_build_object('ok', false, 'mensaje', 'Ese código no existe o ya no está activo.');
+  end if;
+  if c.vence_en is not null and c.vence_en <= now() then
+    return jsonb_build_object('ok', false, 'mensaje', 'Ese código ya venció.');
+  end if;
+  if exists (select 1 from public.pedidos
+              where cliente_id = p_uid and codigo_promo = c.codigo and estado <> 'cancelado') then
+    return jsonb_build_object('ok', false, 'mensaje', 'Ya usaste este código en otro pedido.');
+  end if;
+  if c.max_usos is not null then
+    select count(*) into v_usos from public.pedidos where codigo_promo = c.codigo and estado <> 'cancelado';
+    if v_usos >= c.max_usos then
+      return jsonb_build_object('ok', false, 'mensaje', 'Este código ya alcanzó su cantidad máxima de usos.');
+    end if;
+  end if;
+  if coalesce(p_subtotal, 0) < c.compra_minima then
+    return jsonb_build_object('ok', false, 'mensaje', 'Este código sirve para pedidos de al menos $' || c.compra_minima || '.');
+  end if;
+
+  v_desc := case c.tipo
+              when 'porcentaje' then floor(p_subtotal * c.valor / 100.0)::integer
+              else least(c.valor, p_subtotal)
+            end;
+  return jsonb_build_object('ok', true, 'codigo', c.codigo, 'tipo', c.tipo, 'valor', c.valor,
+                            'compra_minima', c.compra_minima, 'descuento', v_desc);
+end;
+$$;
+
+-- Cliente: ¿este código sirve para mi pedido? (solo con sesión iniciada; no cambia nada)
+create or replace function public.validar_codigo(p_codigo text, p_subtotal integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    return jsonb_build_object('ok', false, 'mensaje', 'Ingresá a tu cuenta para usar un código.');
+  end if;
+  return public.evaluar_codigo(auth.uid(), p_codigo, p_subtotal);
+end;
+$$;
+
+-- Cliente con cuenta: crea su pedido. Aplica el código promocional (si lo hay), calcula el total final y
+-- usa los premios elegidos (quedan canjeados y atados al pedido). Todo en un solo paso, validado por la base.
+create or replace function public.crear_pedido(
+  p_detalle text, p_subtotal integer, p_codigo text default null, p_premios uuid[] default '{}'
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid     uuid := auth.uid();
+  v_detalle text := btrim(coalesce(p_detalle, ''));
+  v_desc    integer := 0;
+  v_cod     text := null;
+  v_total   integer;
+  v_ev      jsonb;
+  v_ids     uuid[];
+  v_n       integer;
+  v_ped     public.pedidos%rowtype;
+begin
+  if v_uid is null then
+    raise exception 'Tenés que iniciar sesión.';
+  end if;
+  perform 1 from public.perfiles where id = v_uid;
+  if not found then
+    raise exception 'No encontramos tu cuenta.';
+  end if;
+  if char_length(v_detalle) < 1 or char_length(v_detalle) > 4000 then
+    raise exception 'El pedido no es válido.';
+  end if;
+  if p_subtotal is null or p_subtotal < 0 or p_subtotal > 10000000 then
+    raise exception 'El pedido no es válido.';
+  end if;
+
+  if btrim(coalesce(p_codigo, '')) <> '' then
+    -- Un solo pedido a la vez por código, para que el tope de usos no se pase por pedidos simultáneos
+    perform pg_advisory_xact_lock(hashtext('promo:' || upper(btrim(p_codigo))));
+    v_ev := public.evaluar_codigo(v_uid, p_codigo, p_subtotal);
+    if not (v_ev ->> 'ok')::boolean then
+      raise exception '%', v_ev ->> 'mensaje';
+    end if;
+    v_desc := (v_ev ->> 'descuento')::integer;
+    v_cod  := v_ev ->> 'codigo';
+  end if;
+  v_total := p_subtotal - v_desc;
+
+  v_ids := coalesce((select array_agg(distinct x) from unnest(coalesce(p_premios, '{}'::uuid[])) as x), '{}'::uuid[]);
+  if cardinality(v_ids) > 0 then
+    select count(*) into v_n from (
+      select id from public.premios
+       where id = any (v_ids) and cliente_id = v_uid and estado = 'disponible'
+       for update
+    ) s;
+    if v_n <> cardinality(v_ids) then
+      raise exception 'Alguno de los premios ya no está disponible.';
+    end if;
+  end if;
+
+  insert into public.pedidos (cliente_id, detalle, total, codigo_promo, descuento)
+  values (v_uid, v_detalle, v_total, v_cod, v_desc)
+  returning * into v_ped;
+
+  if cardinality(v_ids) > 0 then
+    update public.premios
+       set estado = 'canjeado', canjeado_en = now(), canjeado_por = 'pedido ' || v_ped.codigo, pedido_id = v_ped.id
+     where id = any (v_ids);
+  end if;
+
+  return jsonb_build_object('codigo', v_ped.codigo, 'total', v_ped.total, 'descuento', v_desc,
+                            'premios', cardinality(v_ids));
+end;
+$$;
+
 -- Admin: cancelar un pedido pendiente (no suma sello)
 create or replace function public.cancelar_pedido(p_pedido uuid)
 returns void
@@ -552,6 +710,10 @@ begin
   if not found then
     raise exception 'El pedido no existe o ya no estaba pendiente';
   end if;
+  -- Si el pedido usaba premios, vuelven a quedar disponibles (y el código promocional vuelve a poder usarse)
+  update public.premios
+     set estado = 'disponible', canjeado_en = null, canjeado_por = null, pedido_id = null
+   where pedido_id = p_pedido and estado = 'canjeado';
 end;
 $$;
 
@@ -700,6 +862,9 @@ grant execute on function public.borrar_cliente(uuid) to authenticated;
 revoke all on function public.completar_perfil(text, text) from public, anon;
 revoke all on function public.entregar_pedido(uuid) from public, anon;
 revoke all on function public.marcar_pago(uuid, text) from public, anon;
+revoke all on function public.evaluar_codigo(uuid, text, integer) from public, anon, authenticated;
+revoke all on function public.validar_codigo(text, integer) from public, anon;
+revoke all on function public.crear_pedido(text, integer, text, uuid[]) from public, anon;
 revoke all on function public.cancelar_pedido(uuid) from public, anon;
 revoke all on function public.ajustar_sellos(uuid, integer, text) from public, anon;
 revoke all on function public.canjear_premio(uuid) from public, anon;
@@ -707,6 +872,8 @@ revoke all on function public.buscar_clientes(text) from public, anon;
 grant execute on function public.completar_perfil(text, text) to authenticated;
 grant execute on function public.entregar_pedido(uuid) to authenticated;
 grant execute on function public.marcar_pago(uuid, text) to authenticated;
+grant execute on function public.validar_codigo(text, integer) to authenticated;
+grant execute on function public.crear_pedido(text, integer, text, uuid[]) to authenticated;
 grant execute on function public.cancelar_pedido(uuid) to authenticated;
 grant execute on function public.ajustar_sellos(uuid, integer, text) to authenticated;
 grant execute on function public.canjear_premio(uuid) to authenticated;
@@ -720,6 +887,7 @@ alter table public.pedidos            enable row level security;
 alter table public.tarjetas           enable row level security;
 alter table public.movimientos_sellos enable row level security;
 alter table public.premios            enable row level security;
+alter table public.codigos_promo      enable row level security;
 
 drop policy if exists "config: todos leen"            on public.fidelidad_config;
 drop policy if exists "config: solo admins modifican" on public.fidelidad_config;
@@ -734,6 +902,7 @@ drop policy if exists "movimientos: cada uno los suyos" on public.movimientos_se
 drop policy if exists "movimientos: admins ven todo"  on public.movimientos_sellos;
 drop policy if exists "premios: cada uno los suyos"   on public.premios;
 drop policy if exists "premios: admins ven todo"      on public.premios;
+drop policy if exists "promos: solo admins"           on public.codigos_promo;
 
 -- Configuración: la lee cualquiera (la tarjeta del cliente necesita saber cuántos sellos hay),
 -- la modifican solo los admins.
@@ -771,13 +940,18 @@ create policy "premios: cada uno los suyos" on public.premios
 create policy "premios: admins ven todo" on public.premios
   for select to authenticated using (public.es_admin());
 
+-- Los códigos promocionales los ve y los maneja solo el equipo (el cliente los prueba con validar_codigo)
+create policy "promos: solo admins" on public.codigos_promo
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
 -- Permisos de tabla (además de las reglas): lo mínimo indispensable.
 revoke all on public.fidelidad_config, public.perfiles, public.pedidos, public.tarjetas,
-              public.movimientos_sellos, public.premios from anon, authenticated;
+              public.movimientos_sellos, public.premios, public.codigos_promo from anon, authenticated;
 
 grant select on public.fidelidad_config to anon, authenticated;
 grant update (cantidad_sellos, compra_minima, sello_bienvenida, premios) on public.fidelidad_config to authenticated;
 
 grant select on public.perfiles, public.tarjetas, public.movimientos_sellos, public.premios to authenticated;
 grant select on public.pedidos to authenticated;
+grant select, insert, update, delete on public.codigos_promo to authenticated;   -- limitado por la regla de arriba: solo admins
 grant insert (cliente_id, detalle, total) on public.pedidos to authenticated;   -- solo estas 3 columnas

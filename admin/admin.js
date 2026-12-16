@@ -260,6 +260,7 @@
     });
     if (nombre === "pedidos") cargarPedidos();
     if (nombre === "premios") cargarPremios();
+    if (nombre === "ajustes" && !sinFidelidad) cargarPromos();
     if (nombre === "clientes") {
       if (sinFidelidad) avisoSinFidelidad($("lista-clientes"));
       else if (!clienteActual) buscarClientes();      // muestra la lista (o el resultado de la búsqueda)
@@ -780,6 +781,92 @@
     return { datos: { cantidad_sellos: cantidad, compra_minima: +minima, sello_bienvenida: $("cfg-bienvenida").checked, premios: premios } };
   }
 
+  /* ------------------------------ Ajustes: códigos promocionales ------------------------------ */
+  var sinPromos = false;      // true si la base todavía no tiene los códigos (falta volver a correr fidelidad.sql)
+
+  function descripcionPromo(c) {
+    var partes = [c.tipo === "porcentaje" ? c.valor + "% de descuento" : pesos(c.valor) + " de descuento"];
+    if (c.compra_minima > 0) partes.push("pedido mínimo " + pesos(c.compra_minima));
+    if (c.vence_en) {
+      partes.push("vence el " + new Date(c.vence_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Cordoba", day: "numeric", month: "numeric", year: "2-digit" }));
+    }
+    return partes.join(" · ");
+  }
+
+  function cargarPromos() {
+    var lista = $("lista-promos");
+    msg("estado-promo", "");
+    return Promise.all([
+      obtener("/rest/v1/codigos_promo?select=id,codigo,tipo,valor,compra_minima,vence_en,max_usos,activo&order=creado_en.desc&limit=100"),
+      obtener("/rest/v1/pedidos?select=codigo_promo&codigo_promo=not.is.null&estado=neq.cancelado&limit=1000")
+    ]).then(function (res) {
+      sinPromos = false; $("btn-promo").disabled = false;
+      var usos = {};
+      res[1].forEach(function (p) { usos[p.codigo_promo] = (usos[p.codigo_promo] || 0) + 1; });
+      vaciar(lista);
+      if (!res[0].length) lista.appendChild(el("p", "vacio", "Todavía no creaste ningún código."));
+      res[0].forEach(function (c) { lista.appendChild(tarjetaPromo(c, usos[c.codigo] || 0)); });
+    }).catch(function (e) {
+      if (faltaInstalar(e) || (e && e.http === 400 && /codigo_promo|codigos_promo/.test(e.message || ""))) {
+        sinPromos = true; $("btn-promo").disabled = true;
+        vaciar(lista);
+        lista.appendChild(el("p", "vacio", "Falta actualizar la base de datos para usar códigos: volvé a correr supabase/fidelidad.sql en el SQL Editor (pasos en SUPABASE.md)."));
+        return;
+      }
+      aviso("estado-promo", e);
+    });
+  }
+
+  function tarjetaPromo(c, usos) {
+    var vencido = !!c.vence_en && new Date(c.vence_en).getTime() <= Date.now();
+    var agotado = c.max_usos !== null && c.max_usos !== undefined && usos >= c.max_usos;
+    var estadoTxt = !c.activo ? "En pausa" : vencido ? "Vencido" : agotado ? "Agotado" : "Activo";
+    var a = el("article", "item");
+    var cab = el("div", "item-cab");
+    cab.appendChild(el("span", "item-cod", c.codigo));
+    cab.appendChild(el("span", "item-fecha", estadoTxt));
+    a.appendChild(cab);
+    a.appendChild(el("p", "item-dato", descripcionPromo(c)));
+    a.appendChild(el("p", "item-dato", "Usos: " + usos + (c.max_usos ? " de " + c.max_usos : "")));
+    var botones = el("div", "botones-par");
+    var bPausa = el("button", "btn btn-claro", c.activo ? "Pausar" : "Activar"); bPausa.type = "button";
+    var bBorrar = el("button", "btn btn-claro", "Borrar"); bBorrar.type = "button";
+    botones.appendChild(bPausa); botones.appendChild(bBorrar);
+    a.appendChild(botones);
+    var m = el("p", "item-msg"); m.setAttribute("role", "status"); a.appendChild(m);
+
+    function fallo(e) { var t = textoError(e); if (t) { m.className = "item-msg malo"; m.textContent = t; } bPausa.disabled = bBorrar.disabled = false; }
+    bPausa.addEventListener("click", function () {
+      bPausa.disabled = bBorrar.disabled = true; m.className = "item-msg"; m.textContent = "Guardando…";
+      modificar("/rest/v1/codigos_promo?id=eq." + encodeURIComponent(c.id), { activo: !c.activo })
+        .then(function () { return cargarPromos(); }).catch(fallo);
+    });
+    bBorrar.addEventListener("click", function () {
+      if (!window.confirm("¿Borrar el código " + c.codigo + "? Los pedidos que ya lo usaron no cambian.")) return;
+      bPausa.disabled = bBorrar.disabled = true; m.className = "item-msg"; m.textContent = "Borrando…";
+      pedir("/rest/v1/codigos_promo?id=eq." + encodeURIComponent(c.id), { method: "DELETE" })
+        .then(function () { return cargarPromos(); }).catch(fallo);
+    });
+    return a;
+  }
+
+  function leerPromo() {
+    var cod = $("promo-codigo").value.trim().toUpperCase(), tipo = $("promo-tipo").value;
+    var valor = $("promo-valor").value.trim(), min = $("promo-minimo").value.trim();
+    var vence = $("promo-vence").value, max = $("promo-max").value.trim();
+    if (!/^[A-Z0-9_-]{3,30}$/.test(cod)) return { error: "El código tiene que tener entre 3 y 30 letras o números, sin espacios ni tildes." };
+    if (!/^\d+$/.test(valor) || +valor < 1) return { error: "Escribí cuánto descuenta (un número de 1 en adelante)." };
+    if (tipo === "porcentaje" && +valor > 100) return { error: "El porcentaje no puede ser más de 100." };
+    if (min !== "" && (!/^\d+$/.test(min) || +min > 10000000)) return { error: "El pedido mínimo tiene que ser un número de pesos (o dejalo vacío)." };
+    if (max !== "" && (!/^\d+$/.test(max) || +max < 1)) return { error: "El máximo de usos tiene que ser 1 o más (o dejalo vacío)." };
+    if (vence !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return { error: "La fecha de vencimiento no es válida." };
+    return { datos: {
+      codigo: cod, tipo: tipo, valor: +valor, compra_minima: min === "" ? 0 : +min,
+      vence_en: vence === "" ? null : vence + "T23:59:59-03:00",     // vence al final de ese día (hora de Argentina)
+      max_usos: max === "" ? null : +max
+    } };
+  }
+
   /* ------------------------------ Eventos ------------------------------ */
   $("form-login").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -861,6 +948,29 @@
     var f = filaPremio("", "");
     $("cfg-premios").appendChild(f);
     f.children[0].focus();
+  });
+  $("promo-tipo").addEventListener("change", function () {
+    $("promo-valor-etiqueta").textContent = $("promo-tipo").value === "porcentaje" ? "Porcentaje de descuento (1 a 100)" : "Monto del descuento ($)";
+  });
+  $("form-promo").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (sinPromos) return;
+    var err = $("error-promo"), btn = $("btn-promo");
+    err.textContent = ""; msg("estado-promo", "");
+    var r = leerPromo();
+    if (r.error) { err.textContent = r.error; return; }
+    btn.disabled = true; msg("estado-promo", "Guardando…");
+    pedir("/rest/v1/codigos_promo", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(r.datos) })
+      .then(function () {
+        ["promo-codigo", "promo-valor", "promo-minimo", "promo-vence", "promo-max"].forEach(function (id) { $(id).value = ""; });
+        return cargarPromos().then(function () { msg("estado-promo", "Código " + r.datos.codigo + " creado. Ya lo pueden usar los clientes con cuenta."); });
+      })
+      .catch(function (e) {
+        msg("estado-promo", "");
+        if (e && (e.codigo === "23505" || e.http === 409)) err.textContent = "Ya existe un código con ese nombre.";
+        else { var t = textoError(e); if (t) err.textContent = t; }
+      })
+      .then(function () { btn.disabled = sinPromos; });
   });
   $("cfg-cantidad").addEventListener("input", revisarCantidad);
   $("cfg-premios").addEventListener("input", revisarCantidad);

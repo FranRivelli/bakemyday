@@ -120,7 +120,7 @@
           <h2 class="titulo-seccion">Premios disponibles</h2>
           <button type="button" class="enlace" data-accion="actualizar" data-que="premios">Actualizar</button>
         </div>
-        <p class="ayuda">Cuando el cliente retira su premio, tocá "Canjeado".</p>
+        <p class="ayuda">Los clientes con cuenta suman su premio gratis al hacer el pedido (queda anotado en el detalle). Acá quedan los que todavía no usaron; si se lo entregás aparte, tocá "Canjeado".</p>
         <p class="estado" id="estado-premios" role="status" aria-live="polite"></p>
         <div id="lista-premios" class="lista"></div>
         <details class="canjeados">
@@ -176,6 +176,33 @@
           <p class="estado" id="estado-fidelidad" role="status" aria-live="polite"></p>
           <p class="ultima izq" id="ultima-fidelidad"></p>
         </form>
+
+        <div class="tarjeta" id="bloque-promos">
+          <h2>Códigos promocionales</h2>
+          <p class="ayuda">Los clientes con cuenta los escriben al armar su pedido y el descuento se aplica solo al total. Cada persona puede usar un código una sola vez. Ejemplo para una historia: “Con el código LANZAMIENTO tenés 10% de descuento”.</p>
+          <div id="lista-promos" class="lista"></div>
+          <form id="form-promo" novalidate>
+            <h3 class="subtitulo">Crear un código</h3>
+            <label for="promo-codigo">Código (letras y números, sin espacios)</label>
+            <input id="promo-codigo" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LANZAMIENTO">
+            <label for="promo-tipo">Tipo de descuento</label>
+            <select id="promo-tipo">
+              <option value="porcentaje">Porcentaje (%)</option>
+              <option value="monto">Monto fijo ($)</option>
+            </select>
+            <label for="promo-valor" id="promo-valor-etiqueta">Porcentaje de descuento (1 a 100)</label>
+            <input id="promo-valor" type="number" inputmode="numeric" min="1" step="1">
+            <label for="promo-minimo">Pedido mínimo para usarlo ($, opcional)</label>
+            <input id="promo-minimo" type="number" inputmode="numeric" min="0" step="1" placeholder="Sin mínimo">
+            <label for="promo-vence">Vence el (opcional)</label>
+            <input id="promo-vence" type="date">
+            <label for="promo-max">Máximo de usos en total (opcional)</label>
+            <input id="promo-max" type="number" inputmode="numeric" min="1" step="1" placeholder="Sin tope">
+            <p class="error" id="error-promo" role="alert"></p>
+            <button type="submit" class="btn" id="btn-promo">Crear código</button>
+            <p class="estado" id="estado-promo" role="status" aria-live="polite"></p>
+          </form>
+        </div>
 
         <p class="ultima" id="ultima"></p>
       </section>
