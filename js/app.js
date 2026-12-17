@@ -197,13 +197,10 @@
     var selVar = null;
     var precioEl = el("p", { className: "card-precio", text: precio(p.variantes[0].precio) });
     if (p.variantes.length > 1) {
-      // Con varias presentaciones: queda elegida la primera (500 g) y la tarjeta muestra
-      // "desde $X" (el precio más bajo) hasta que el cliente cambia el selector.
-      var minimo = Math.min.apply(null, p.variantes.map(function (v) { return v.precio; }));
-      precioEl.textContent = "desde " + precio(minimo);
-      selVar = el("select", { "aria-label": "Presentación de " + p.nombre, className: "select" });
+      // Con varias presentaciones: queda elegida la primera y la tarjeta muestra el precio de la que está elegida.
+      selVar = el("select", { "aria-label": "Tamaño de " + p.nombre, className: "select" });
       p.variantes.forEach(function (v, i) {
-        selVar.appendChild(el("option", { value: String(i), text: v.etiqueta + " — " + precio(v.precio) }));
+        selVar.appendChild(el("option", { value: String(i), text: v.etiqueta }));
       });
       selVar.addEventListener("change", function () { precioEl.textContent = precio(p.variantes[selVar.selectedIndex].precio); });
       body.appendChild(selVar);
