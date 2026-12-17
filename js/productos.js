@@ -135,7 +135,8 @@ const PRODUCTOS = [
     nombre: "Budín de limón y amapola",
     descripcion: "Fresco y cítrico, con semillas de amapola y glaseado de limón por arriba.",
     variantes: [
-      { etiqueta: "300 g", precio: 6500 }
+      { etiqueta: "300 g", precio: 6500 },
+      { etiqueta: "150 g", precio: 3800 }
     ],
     disponible: true
   },
@@ -145,7 +146,8 @@ const PRODUCTOS = [
     nombre: "Budín de naranja glaseado",
     descripcion: "Budín de naranja con un glaseado dulce que se deshace en la boca.",
     variantes: [
-      { etiqueta: "300 g", precio: 6500 }
+      { etiqueta: "300 g", precio: 6500 },
+      { etiqueta: "150 g", precio: 3800 }
     ],
     disponible: true
   },
@@ -155,7 +157,8 @@ const PRODUCTOS = [
     nombre: "Budín marmolado",
     descripcion: "Con su remolino marmolado de siempre. Ideal para el mate o el café.",
     variantes: [
-      { etiqueta: "300 g", precio: 6500 }
+      { etiqueta: "300 g", precio: 6500 },
+      { etiqueta: "150 g", precio: 3800 }
     ],
     disponible: true
   },
@@ -165,7 +168,8 @@ const PRODUCTOS = [
     nombre: "Budín de chocolate con chips",
     descripcion: "Bien chocolatoso, con chips de chocolate en cada porción.",
     variantes: [
-      { etiqueta: "300 g", precio: 7500 }
+      { etiqueta: "300 g", precio: 7500 },
+      { etiqueta: "150 g", precio: 4300 }
     ],
     disponible: true
   },
@@ -175,7 +179,8 @@ const PRODUCTOS = [
     nombre: "Budín de frutos secos",
     descripcion: "Con nueces, almendras y castañas de cajú, y un glasé de limón por arriba.",
     variantes: [
-      { etiqueta: "300 g", precio: 8000 }
+      { etiqueta: "300 g", precio: 8000 },
+      { etiqueta: "150 g", precio: 4600 }
     ],
     disponible: true
   },
@@ -185,7 +190,8 @@ const PRODUCTOS = [
     nombre: "Budín de coco y dulce de leche",
     descripcion: "La dupla argentina por excelencia: coco y dulce de leche en un budín tierno.",
     variantes: [
-      { etiqueta: "300 g", precio: 7500 }
+      { etiqueta: "300 g", precio: 7500 },
+      { etiqueta: "150 g", precio: 4300 }
     ],
     disponible: true
   },
