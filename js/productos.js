@@ -14,6 +14,8 @@
    - categoria:   "panes", "budines", "dulces" o "regalar" (ver CATEGORIAS más abajo).
    - nombre:      el título que ve el cliente.
    - descripcion: 1 o 2 líneas tentadoras.
+   - contenido:   (opcional) de qué es, en pocas palabras ("chocolate y cerezas"). Se anota en el pedido que
+                  les llega a ustedes (panel y mail), para no tener que mirar cuál es cada uno.
    - variantes:   lista de presentaciones con su precio. Si el producto tiene una sola,
                   la lista tiene un solo bloque. Si tiene varias (ej. 500 g y 250 g),
                   el cliente elige con un selector; queda elegida la PRIMERA de la lista
@@ -54,6 +56,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Tradicional",
     descripcion: "Masa tierna con frutas abrillantadas. La receta de siempre para brindar en familia.",
+    contenido: "frutas abrillantadas",
     variantes: [
       { etiqueta: "500 g", precio: 13000 },
       { etiqueta: "250 g", precio: 7000 }
@@ -65,6 +68,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Goloso",
     descripcion: "Para los más golosos: masa tierna con chips de chocolate en cada porción.",
+    contenido: "chips de chocolate",
     variantes: [
       { etiqueta: "500 g", precio: 14000 },
       { etiqueta: "250 g", precio: 7500 }
@@ -76,6 +80,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Dulce Noche",
     descripcion: "Chocolate semiamargo y dulce de leche: una dupla irresistible para los chocolateros.",
+    contenido: "chocolate semiamargo y dulce de leche",
     variantes: [
       { etiqueta: "500 g", precio: 15000 },
       { etiqueta: "250 g", precio: 8000 }
@@ -87,6 +92,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Selva Negra",
     descripcion: "Chocolate y cerezas, inspirado en la famosa torta Selva Negra, en versión navideña.",
+    contenido: "chocolate y cerezas",
     variantes: [
       { etiqueta: "500 g", precio: 16000 },
       { etiqueta: "250 g", precio: 8500 }
@@ -98,6 +104,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Crocante",
     descripcion: "Chocolate, almendras, nueces y castañas de cajú para los que aman el crocante.",
+    contenido: "chocolate, almendras, nueces y castañas de cajú",
     variantes: [
       { etiqueta: "500 g", precio: 16500 },
       { etiqueta: "250 g", precio: 8500 }
@@ -109,6 +116,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce Gourmet",
     descripcion: "Almendras, nueces y castañas de cajú: para los fanáticos de los frutos secos.",
+    contenido: "almendras, nueces y castañas de cajú",
     variantes: [
       { etiqueta: "500 g", precio: 17500 },
       { etiqueta: "250 g", precio: 9000 }
@@ -120,6 +128,7 @@ const PRODUCTOS = [
     categoria: "panes",
     nombre: "Pan dulce de la Casa",
     descripcion: "Nuestra receta especial: masa con agua de azahar, frutas abrillantadas, cerezas, nueces, almendras y castañas de cajú. Sin pasas de uva.",
+    contenido: "agua de azahar, frutas abrillantadas, cerezas, nueces, almendras y castañas de cajú (sin pasas de uva)",
     variantes: [
       { etiqueta: "500 g", precio: 18000 },
       { etiqueta: "250 g", precio: 9500 }

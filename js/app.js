@@ -791,6 +791,8 @@
     var out = ["Pedido:"];
     lineas().forEach(function (l) {
       out.push("- " + l.item.cant + "x " + l.prod.nombre + " (" + l.variante.etiqueta + "): " + precio(l.subtotal));
+      // De qué es (para el equipo: así no hay que mirar en la página qué lleva cada pan dulce)
+      if (l.prod.contenido) out.push("    Lleva: " + l.prod.contenido);
     });
     premiosElegidos().forEach(function (p) { out.push("- Premio: " + p.premio + " (gratis)"); });
     if (descuentoPromo() > 0) {
