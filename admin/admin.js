@@ -23,6 +23,7 @@
   var LS_SESION = "bmd.admin.sesion";
   var sesion = null;           // { access_token, refresh_token, expires_at, email }
   var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, aviso_activo, aviso_texto, actualizado_en, actualizado_por }
+  var sinCierre = false;       // true si la base todavía no tiene el cierre programado (falta correr supabase/cierre-programado.sql)
   var sinAviso = false;        // true si la base todavía no tiene las columnas del aviso (falta correr supabase/aviso-pagina.sql)
   var cfg = null;              // configuración de la tarjeta de sellos (tabla fidelidad_config)
   var sinFidelidad = false;    // true si todavía no se corrió supabase/fidelidad.sql
@@ -248,7 +249,7 @@
       l.push("💰 Te queda por abonar *" + pesos(saldo) + "*" + (pago ? " (" + pago.toLowerCase() + ")" : "") + (envio ? ", más el envío" : "") + ".");
     }
     l.push("");
-    l.push("📸 Si subís una historia a Instagram etiquetándonos (@bakemyday.cba), en tu próxima compra tenés un *15% de descuento* 🎁 Avisanos por acá cuando la subas. Para poder verla, tu cuenta tiene que ser pública 🔓");
+    l.push("📸 Si subís una historia a Instagram etiquetándonos (@bakemyday.cba), en tu próxima compra tenés un *15% de descuento* 🎁 Avisanos por acá cuando la subas. Recordá tener tu cuenta pública para poder chequear que subiste la historia 🔓");
     l.push("");
     l.push("Cualquier duda, escribinos por acá. ¡Gracias por elegirnos! 💛");
     return l.join("\n");
@@ -707,12 +708,36 @@
   }
 
   /* ------------------------------ Ajustes: abrir/cerrar pedidos ------------------------------ */
+  // ¿Ya pasó la fecha del cierre programado? (entonces la página está cerrada aunque el interruptor diga "abierto")
+  function cierrePasado() {
+    return !!ajustes && !!ajustes.cierre_programado && Date.parse(ajustes.cierre_programado) <= Date.now();
+  }
+  // Para el campo de fecha y hora: "2026-12-21T12:00" en la hora de este dispositivo.
+  function aInputFecha(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    function dos(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate()) + "T" + dos(d.getHours()) + ":" + dos(d.getMinutes());
+  }
+
   function pintarAjustes() {
-    var abierto = ajustes.pedidos_abiertos;
+    var abierto = ajustes.pedidos_abiertos && !cierrePasado();
     var sw = $("interruptor");
     sw.setAttribute("aria-checked", String(abierto));
     $("interruptor-texto").textContent = abierto ? "Pedidos abiertos" : "Pedidos cerrados";
-    $("interruptor-detalle").textContent = abierto ? "Los clientes pueden pedir." : "Los clientes ven el aviso y no pueden pedir.";
+    $("interruptor-detalle").textContent = abierto ? "Los clientes pueden pedir."
+      : (ajustes.pedidos_abiertos ? "Se cerró solo por la fecha programada: los clientes no pueden pedir." : "Los clientes ven el aviso y no pueden pedir.");
+    var cf = $("cierre-fecha");
+    cf.disabled = sinCierre; $("btn-cierre").disabled = sinCierre; $("btn-cierre-quitar").disabled = sinCierre;
+    if (sinCierre) {
+      msg("estado-cierre", "Falta un paso en Supabase: corré el archivo supabase/cierre-programado.sql en el SQL Editor (está explicado en SUPABASE.md).", true);
+    } else {
+      if (document.activeElement !== cf) cf.value = ajustes.cierre_programado ? aInputFecha(ajustes.cierre_programado) : "";
+      $("btn-cierre-quitar").hidden = !ajustes.cierre_programado;
+      $("cierre-detalle").textContent = !ajustes.cierre_programado ? "No hay ningún cierre programado."
+        : cierrePasado() ? "El cierre programado (" + textoFecha(ajustes.cierre_programado) + ") ya se cumplió. Para volver a recibir pedidos, usá el interruptor de arriba."
+        : "Los pedidos se cierran solos el " + textoFecha(ajustes.cierre_programado);
+    }
     var area = $("mensaje");
     if (document.activeElement !== area) area.value = ajustes.mensaje_cerrado || "";
     $("contador").textContent = String(area.value.length);
@@ -950,11 +975,15 @@
   $("interruptor").addEventListener("click", function () {
     var sw = $("interruptor");
     if (sw.disabled || !ajustes) return;
-    var nuevo = !ajustes.pedidos_abiertos;
+    var estabaAbierto = ajustes.pedidos_abiertos && !cierrePasado();
+    var nuevo = !estabaAbierto;
     if (!nuevo && !window.confirm("¿Cerrar los pedidos? Los clientes no van a poder pedir hasta que los vuelvas a abrir.")) return;
     sw.disabled = true;
     estado("Guardando…");
-    guardarAjustes({ pedidos_abiertos: nuevo })
+    var cambios = { pedidos_abiertos: nuevo };
+    // Al abrir, si había un cierre programado que ya pasó, se borra: si no, la página seguiría cerrada.
+    if (nuevo && !sinCierre && ajustes.cierre_programado && cierrePasado()) cambios.cierre_programado = null;
+    guardarAjustes(cambios)
       .then(function () { estado(nuevo ? "Listo: los pedidos están ABIERTOS." : "Listo: los pedidos están CERRADOS."); })
       .catch(function (e) { aviso("estado", e); })
       .then(function () { sw.disabled = false; });
@@ -972,6 +1001,27 @@
       .then(function () { $("mensaje").value = ajustes.mensaje_cerrado; $("contador").textContent = String($("mensaje").value.length); estado("Mensaje guardado."); })
       .catch(function (e) { aviso("estado", e); })
       .then(function () { btn.disabled = false; });
+  });
+
+  $("btn-cierre").addEventListener("click", function () {
+    var v = $("cierre-fecha").value, err = $("error-cierre"), btn = $("btn-cierre");
+    err.textContent = ""; msg("estado-cierre", "");
+    var t = v ? new Date(v) : null;
+    if (!t || isNaN(t.getTime())) { err.textContent = "Elegí el día y la hora del cierre."; return; }
+    if (t.getTime() <= Date.now() && !window.confirm("Esa fecha ya pasó: los pedidos se van a cerrar ahora mismo. ¿Seguro?")) return;
+    btn.disabled = true; msg("estado-cierre", "Guardando…");
+    guardarAjustes({ cierre_programado: t.toISOString() })
+      .then(function () { msg("estado-cierre", "Listo: los pedidos se cierran solos el " + textoFecha(ajustes.cierre_programado)); })
+      .catch(function (e) { msg("estado-cierre", ""); aviso("error-cierre", e); })
+      .then(function () { btn.disabled = sinCierre; });
+  });
+  $("btn-cierre-quitar").addEventListener("click", function () {
+    var btn = $("btn-cierre-quitar");
+    $("error-cierre").textContent = ""; btn.disabled = true; msg("estado-cierre", "Guardando…");
+    guardarAjustes({ cierre_programado: null })
+      .then(function () { msg("estado-cierre", "Listo: se quitó el cierre programado."); })
+      .catch(function (e) { msg("estado-cierre", ""); aviso("error-cierre", e); })
+      .then(function () { btn.disabled = sinCierre; });
   });
 
   $("aviso-texto").addEventListener("input", function () { $("aviso-contador").textContent = String($("aviso-texto").value.length); });
@@ -1074,6 +1124,22 @@
       });
   }
 
+  // Lee los ajustes. Si la base todavía no tiene las columnas nuevas (cierre programado, aviso general), pide las que existan.
+  function cargarAjustesPanel() {
+    var base = "/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,";
+    var fin = "actualizado_en,actualizado_por&id=eq.1";
+    sinCierre = false; sinAviso = false;
+    return obtener(base + "aviso_activo,aviso_texto,cierre_programado," + fin).catch(function (e) {
+      if (!(e && e.http === 400)) throw e;
+      sinCierre = true;
+      return obtener(base + "aviso_activo,aviso_texto," + fin).catch(function (e2) {
+        if (!(e2 && e2.http === 400)) throw e2;
+        sinAviso = true;
+        return obtener(base + fin);
+      });
+    });
+  }
+
   function cargarPanel() {
     mostrar("vista-cargando");
     sinFidelidad = false;
@@ -1082,14 +1148,7 @@
       .then(function (esAdmin) {
         if (esAdmin !== true) { $("email-sin-permiso").textContent = sesion.email; mostrar("vista-sin-permiso"); return null; }
         return Promise.all([
-          obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,actualizado_en,actualizado_por&id=eq.1")
-            .then(function (f) { sinAviso = false; return f; }, function (e) {
-              if (e && e.http === 400) {
-                sinAviso = true;
-                return obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,actualizado_en,actualizado_por&id=eq.1");
-              }
-              throw e;
-            }),
+          cargarAjustesPanel(),
           cargarConfig()
         ]).then(function (res) {
           if (!res[0].length) throw new Error("vacia");

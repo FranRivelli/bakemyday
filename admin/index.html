@@ -143,6 +143,20 @@
           <p class="estado" id="estado" role="status" aria-live="polite"></p>
         </div>
 
+        <div class="tarjeta" id="bloque-cierre">
+          <h2>Cierre automático</h2>
+          <p class="ayuda">Elegí un día y una hora: desde ese momento la página deja de tomar pedidos sola y muestra el mensaje de pedidos cerrados. Para volver a abrir, usá el interruptor de arriba ("Pedidos abiertos").</p>
+          <label for="cierre-fecha">Cerrar los pedidos el (hora de Argentina)</label>
+          <input id="cierre-fecha" type="datetime-local">
+          <p class="estado" id="cierre-detalle"></p>
+          <p class="error" id="error-cierre" role="alert"></p>
+          <div class="botones-par">
+            <button type="button" class="btn btn-claro" id="btn-cierre-quitar">Quitar cierre</button>
+            <button type="button" class="btn" id="btn-cierre">Programar cierre</button>
+          </div>
+          <p class="estado" id="estado-cierre" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="tarjeta">
           <h2>Mensaje cuando están cerrados</h2>
           <p class="ayuda">Es el texto que ven los clientes en el aviso de arriba de la página.</p>

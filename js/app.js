@@ -477,11 +477,21 @@
   // Por defecto, y si Supabase no responde, los pedidos están ABIERTOS.
   var MENSAJE_CERRADO_DEFECTO = "Por ahora no estamos tomando pedidos. ¡Volvemos pronto!";
   var pedidosAbiertos = true;
+  var interruptorAbierto = true;   // lo que dice el interruptor del panel
+  var cierreProgramado = null;     // milisegundos: desde esa fecha y hora se cierra solo (null = no hay)
   var mensajeCerrado = MENSAJE_CERRADO_DEFECTO;
   var avisoGeneral = { activo: false, texto: "" };   // aviso arriba de la página (se escribe en /admin → Ajustes)
   var ultimaLecturaAjustes = 0;
   var enviando = false;       // mientras se registra un pedido con cuenta (evita doble envío)
   var ultimoPedido = null;    // { firma, codigo } del último pedido registrado en esta visita
+
+  // Abierto = el interruptor del panel está en "abierto" Y no llegó la fecha del cierre programado.
+  // Se vuelve a evaluar cada tanto: si alguien deja la página abierta, se cierra justo a la hora.
+  function evaluarCierre() {
+    var abierto = interruptorAbierto && !(cierreProgramado !== null && Date.now() >= cierreProgramado);
+    if (abierto !== pedidosAbiertos) { pedidosAbiertos = abierto; aplicarEstadoPedidos(); }
+  }
+  setInterval(evaluarCierre, 15000);
 
   // Cerrado: banner arriba de todo y botones de agregar y de enviar desactivados.
   // El catálogo, las fotos y los precios se siguen viendo.
@@ -526,13 +536,17 @@
         signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
     }
-    // Si la base todavía no tiene las columnas del aviso general, se piden solo las de siempre.
-    return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto")
+    // Si la base todavía no tiene las columnas nuevas (aviso general, cierre programado), se piden solo las que existan.
+    return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,cierre_programado")
+      .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto"); })
       .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado"); })
       .then(function (filas) {
         var f = Array.isArray(filas) && filas[0];
         if (!f || typeof f.pedidos_abiertos !== "boolean") return;   // respuesta rara: se ignora
-        pedidosAbiertos = f.pedidos_abiertos;
+        interruptorAbierto = f.pedidos_abiertos;
+        var t = f.cierre_programado ? Date.parse(f.cierre_programado) : NaN;
+        cierreProgramado = isNaN(t) ? null : t;
+        pedidosAbiertos = interruptorAbierto && !(cierreProgramado !== null && Date.now() >= cierreProgramado);
         mensajeCerrado = String(f.mensaje_cerrado || "").trim() || MENSAJE_CERRADO_DEFECTO;
         avisoGeneral = { activo: f.aviso_activo === true, texto: String(f.aviso_texto || "").trim() };
         aplicarEstadoPedidos();
