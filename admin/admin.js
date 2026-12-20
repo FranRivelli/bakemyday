@@ -248,7 +248,7 @@
       l.push("💰 Te queda por abonar *" + pesos(saldo) + "*" + (pago ? " (" + pago.toLowerCase() + ")" : "") + (envio ? ", más el envío" : "") + ".");
     }
     l.push("");
-    l.push("📸 Si subís una historia a Instagram etiquetándonos (@bakemyday.cba), en tu próxima compra tenés un *15% de descuento* 🎁 Avisanos por acá cuando la subas.");
+    l.push("📸 Si subís una historia a Instagram etiquetándonos (@bakemyday.cba), en tu próxima compra tenés un *15% de descuento* 🎁 Avisanos por acá cuando la subas. Para poder verla, tu cuenta tiene que ser pública 🔓");
     l.push("");
     l.push("Cualquier duda, escribinos por acá. ¡Gracias por elegirnos! 💛");
     return l.join("\n");
