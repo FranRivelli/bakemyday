@@ -478,6 +478,7 @@
   var MENSAJE_CERRADO_DEFECTO = "Por ahora no estamos tomando pedidos. ¡Volvemos pronto!";
   var pedidosAbiertos = true;
   var mensajeCerrado = MENSAJE_CERRADO_DEFECTO;
+  var avisoGeneral = { activo: false, texto: "" };   // aviso arriba de la página (se escribe en /admin → Ajustes)
   var ultimaLecturaAjustes = 0;
   var enviando = false;       // mientras se registra un pedido con cuenta (evita doble envío)
   var ultimoPedido = null;    // { firma, codigo } del último pedido registrado en esta visita
@@ -491,6 +492,9 @@
     aviso.hidden = !cerrado;
     nota.textContent = cerrado ? mensajeCerrado : "";
     nota.hidden = !cerrado;
+    var ag = $("#aviso-general");
+    ag.textContent = avisoGeneral.activo ? avisoGeneral.texto : "";
+    ag.hidden = !(avisoGeneral.activo && avisoGeneral.texto);
     $("#btn-enviar").disabled = cerrado;
     $$(".card").forEach(function (card) {
       if (card.classList.contains("agotado")) return;   // los agotados ya están desactivados
@@ -514,18 +518,23 @@
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var corte = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
     var cfg = configSupabase();
-    var url = cfg.url.replace(/\/+$/, "") + "/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado&id=eq.1";
-    return fetch(url, {
-      headers: { apikey: cfg.anonKey, Accept: "application/json" },
-      cache: "no-store",
-      signal: ctrl ? ctrl.signal : undefined
-    })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    var base = cfg.url.replace(/\/+$/, "") + "/rest/v1/ajustes?select=";
+    function pedirAjustes(columnas) {
+      return fetch(base + columnas + "&id=eq.1", {
+        headers: { apikey: cfg.anonKey, Accept: "application/json" },
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+    }
+    // Si la base todavía no tiene las columnas del aviso general, se piden solo las de siempre.
+    return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto")
+      .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado"); })
       .then(function (filas) {
         var f = Array.isArray(filas) && filas[0];
         if (!f || typeof f.pedidos_abiertos !== "boolean") return;   // respuesta rara: se ignora
         pedidosAbiertos = f.pedidos_abiertos;
         mensajeCerrado = String(f.mensaje_cerrado || "").trim() || MENSAJE_CERRADO_DEFECTO;
+        avisoGeneral = { activo: f.aviso_activo === true, texto: String(f.aviso_texto || "").trim() };
         aplicarEstadoPedidos();
       })
       .catch(function () { /* sin conexión con Supabase: la página sigue funcionando igual */ })

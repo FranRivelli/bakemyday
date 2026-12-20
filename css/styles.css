@@ -76,6 +76,12 @@ a { color: var(--rojo); }
   text-align: center; font-weight: 600; padding: .75rem 1rem;
 }
 
+.aviso-general {
+  background: var(--acebo); color: var(--crema-claro);
+  text-align: center; font-weight: 600; padding: .7rem 1rem; line-height: 1.35;
+}
+.aviso-general[hidden] { display: none; }
+
 /* -------------------------------- Encabezado -------------------------------- */
 .site-header {
   position: sticky; top: 0; z-index: 50;

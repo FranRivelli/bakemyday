@@ -22,7 +22,8 @@
   var KEY = S.anonKey || "";
   var LS_SESION = "bmd.admin.sesion";
   var sesion = null;           // { access_token, refresh_token, expires_at, email }
-  var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, actualizado_en, actualizado_por }
+  var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, aviso_activo, aviso_texto, actualizado_en, actualizado_por }
+  var sinAviso = false;        // true si la base todavía no tiene las columnas del aviso (falta correr supabase/aviso-pagina.sql)
   var cfg = null;              // configuración de la tarjeta de sellos (tabla fidelidad_config)
   var sinFidelidad = false;    // true si todavía no se corrió supabase/fidelidad.sql
   var sinPagos = false;        // true si la base todavía no tiene el estado de pago (falta volver a correr fidelidad.sql)
@@ -246,6 +247,8 @@
       l.push("");
       l.push("💰 Te queda por abonar *" + pesos(saldo) + "*" + (pago ? " (" + pago.toLowerCase() + ")" : "") + (envio ? ", más el envío" : "") + ".");
     }
+    l.push("");
+    l.push("📸 Si subís una historia a Instagram etiquetándonos (@bakemyday.cba), en tu próxima compra tenés un *15% de descuento* 🎁 Avisanos por acá cuando la subas.");
     l.push("");
     l.push("Cualquier duda, escribinos por acá. ¡Gracias por elegirnos! 💛");
     return l.join("\n");
@@ -713,6 +716,15 @@
     var area = $("mensaje");
     if (document.activeElement !== area) area.value = ajustes.mensaje_cerrado || "";
     $("contador").textContent = String(area.value.length);
+    var av = $("aviso-texto");
+    $("aviso-activo").disabled = sinAviso; av.disabled = sinAviso; $("btn-aviso").disabled = sinAviso;
+    if (sinAviso) {
+      msg("estado-aviso", "Falta un paso en Supabase: corré el archivo supabase/aviso-pagina.sql en el SQL Editor (está explicado en SUPABASE.md).", true);
+    } else if (document.activeElement !== av && document.activeElement !== $("aviso-activo")) {
+      av.value = ajustes.aviso_texto || "";
+      $("aviso-activo").checked = !!ajustes.aviso_activo;
+      $("aviso-contador").textContent = String(av.value.length);
+    }
     $("ultima").textContent = ajustes.actualizado_en
       ? "Última modificación: " + textoFecha(ajustes.actualizado_en) + (ajustes.actualizado_por ? " · " + ajustes.actualizado_por : "")
       : "";
@@ -962,6 +974,22 @@
       .then(function () { btn.disabled = false; });
   });
 
+  $("aviso-texto").addEventListener("input", function () { $("aviso-contador").textContent = String($("aviso-texto").value.length); });
+  $("btn-aviso").addEventListener("click", function () {
+    var texto = $("aviso-texto").value.replace(/\s+/g, " ").trim(), activo = $("aviso-activo").checked;
+    var btn = $("btn-aviso"), err = $("error-aviso");
+    err.textContent = ""; msg("estado-aviso", "");
+    if (activo && !texto) { err.textContent = "Escribí el texto del aviso para poder mostrarlo."; return; }
+    btn.disabled = true; msg("estado-aviso", "Guardando…");
+    guardarAjustes({ aviso_texto: texto, aviso_activo: activo })
+      .then(function () {
+        $("aviso-texto").value = ajustes.aviso_texto; $("aviso-contador").textContent = String($("aviso-texto").value.length);
+        msg("estado-aviso", ajustes.aviso_activo ? "Listo: el aviso ya se ve en la página." : "Guardado. El aviso está apagado: no se ve en la página.");
+      })
+      .catch(function (e) { msg("estado-aviso", ""); aviso("error-aviso", e); })
+      .then(function () { btn.disabled = sinAviso; });
+  });
+
   $("btn-agregar-premio").addEventListener("click", function () {
     var f = filaPremio("", "");
     $("cfg-premios").appendChild(f);
@@ -1054,7 +1082,14 @@
       .then(function (esAdmin) {
         if (esAdmin !== true) { $("email-sin-permiso").textContent = sesion.email; mostrar("vista-sin-permiso"); return null; }
         return Promise.all([
-          obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,actualizado_en,actualizado_por&id=eq.1"),
+          obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,actualizado_en,actualizado_por&id=eq.1")
+            .then(function (f) { sinAviso = false; return f; }, function (e) {
+              if (e && e.http === 400) {
+                sinAviso = true;
+                return obtener("/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,actualizado_en,actualizado_por&id=eq.1");
+              }
+              throw e;
+            }),
           cargarConfig()
         ]).then(function (res) {
           if (!res[0].length) throw new Error("vacia");

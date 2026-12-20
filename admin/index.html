@@ -152,6 +152,21 @@
           <button type="button" class="btn" id="btn-mensaje">Guardar mensaje</button>
         </div>
 
+        <div class="tarjeta" id="bloque-aviso">
+          <h2>Aviso arriba de la página</h2>
+          <p class="ayuda">Una franja verde arriba de todo, para avisar cosas como fechas de cierre, vacaciones o novedades. Lo escribís, lo prendés y listo; cuando ya no haga falta, lo apagás. No bloquea los pedidos (para eso está "Pedidos abiertos").</p>
+          <label class="casilla" for="aviso-activo">
+            <input id="aviso-activo" type="checkbox">
+            <span>Mostrar el aviso en la página</span>
+          </label>
+          <label for="aviso-texto" class="visualmente-oculto">Texto del aviso</label>
+          <textarea id="aviso-texto" rows="3" maxlength="300" placeholder="Ej.: Tomamos pedidos hasta el 21/12. ¡Volvemos el 5/01/2027! 🎄"></textarea>
+          <p class="contador"><span id="aviso-contador">0</span>/300</p>
+          <p class="error" id="error-aviso" role="alert"></p>
+          <button type="button" class="btn" id="btn-aviso">Guardar aviso</button>
+          <p class="estado" id="estado-aviso" role="status" aria-live="polite"></p>
+        </div>
+
         <form class="tarjeta" id="form-fidelidad" novalidate>
           <h2>Tarjeta de sellos</h2>
           <p class="ayuda">Los cambios valen desde ahora: no modifican los sellos que ya tienen los clientes.</p>
