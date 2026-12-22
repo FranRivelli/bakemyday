@@ -134,10 +134,24 @@
 
   var filtroActual = "todos";
 
+  // Productos ocultos desde /admin → Ajustes. No se ven ni se pueden pedir. Se guarda la última lista conocida
+  // para que, al volver a entrar, no aparezcan un instante antes de que responda Supabase.
+  var LS_OCULTOS = "bmd.ocultos";
+  var ocultos = (function () {
+    try {
+      var d = JSON.parse(localStorage.getItem(LS_OCULTOS) || "[]");
+      return Array.isArray(d) ? d.filter(function (x) { return typeof x === "string"; }) : [];
+    } catch (e) { return []; }
+  })();
+  function visible(p) { return ocultos.indexOf(p.id) === -1; }
+  function categoriaConProductos(c) { return PRODUCTOS.some(function (p) { return p.categoria === c.id && visible(p); }); }
+
   function renderFiltros() {
     var cont = $("#filtros");
     cont.textContent = "";
-    [{ id: "todos", nombre: "Todos" }].concat(CATEGORIAS).forEach(function (c) {
+    var cats = CATEGORIAS.filter(categoriaConProductos);
+    if (filtroActual !== "todos" && !cats.some(function (c) { return c.id === filtroActual; })) filtroActual = "todos";
+    [{ id: "todos", nombre: "Todos" }].concat(cats).forEach(function (c) {
       var b = el("button", { type: "button", className: "chip", "data-cat": c.id, "aria-pressed": String(c.id === filtroActual), text: c.nombre });
       b.addEventListener("click", function () {
         filtroActual = c.id;
@@ -234,9 +248,10 @@
     var cont = $("#catalogo");
     cont.textContent = "";
     CATEGORIAS.forEach(function (c) {
-      var items = PRODUCTOS.filter(function (p) { return p.categoria === c.id; });
+      var items = PRODUCTOS.filter(function (p) { return p.categoria === c.id && visible(p); });
       if (!items.length) return;
       var grupo = el("div", { className: "grupo", "data-cat": c.id });
+      grupo.hidden = filtroActual !== "todos" && filtroActual !== c.id;
       grupo.appendChild(el("h3", { className: "grupo-titulo", text: c.nombre }));
       var grid = el("div", { className: "grid" });
       items.forEach(function (p) { grid.appendChild(crearTarjeta(p)); });
@@ -261,7 +276,7 @@
       if (!Array.isArray(data)) return [];
       return data.filter(function (it) {
         var p = it && porId[it.id];
-        return p && p.disponible !== false && buscarVariante(p, it.etiqueta) && Number.isInteger(it.cant) && it.cant > 0;
+        return p && visible(p) && p.disponible !== false && buscarVariante(p, it.etiqueta) && Number.isInteger(it.cant) && it.cant > 0;
       }).map(function (it) { return { id: it.id, etiqueta: it.etiqueta, cant: Math.min(it.cant, MAX_CANT) }; });
     } catch (e) { return []; }
   }
@@ -520,6 +535,23 @@
     return !!(s && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))\S*$/.test(s.url || "") && s.anonKey);
   }
 
+  // Si cambió la lista de productos ocultos: se vuelve a dibujar el catálogo y se sacan del pedido los que ya no se muestran.
+  function aplicarOcultos(lista) {
+    var nuevos = lista.filter(function (x) { return typeof x === "string"; });
+    if (JSON.stringify(nuevos.slice().sort()) === JSON.stringify(ocultos.slice().sort())) return;
+    ocultos = nuevos;
+    try { localStorage.setItem(LS_OCULTOS, JSON.stringify(ocultos)); } catch (e) { /* modo privado: se sigue sin guardar */ }
+    renderFiltros();
+    renderCatalogo();
+    var antes = carrito.length;
+    carrito = carrito.filter(function (it) { var p = porId[it.id]; return p && visible(p); });
+    if (carrito.length !== antes) {
+      guardarCarrito();
+      mostrarToast("Sacamos de tu pedido un producto que ya no está disponible");
+    }
+    renderCarrito();
+  }
+
   // Lee la fila de "ajustes" (lectura pública). Si algo falla (sin internet, Supabase caído,
   // tarda más de 5 s), no pasa nada: se deja el estado como está (abierto al cargar la página).
   function cargarAjustes() {
@@ -536,8 +568,9 @@
         signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
     }
-    // Si la base todavía no tiene las columnas nuevas (aviso general, cierre programado), se piden solo las que existan.
-    return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,cierre_programado")
+    // Si la base todavía no tiene las columnas nuevas (productos ocultos, aviso general, cierre programado), se piden solo las que existan.
+    return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,cierre_programado,productos_ocultos")
+      .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto,cierre_programado"); })
       .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado,aviso_activo,aviso_texto"); })
       .catch(function () { return pedirAjustes("pedidos_abiertos,mensaje_cerrado"); })
       .then(function (filas) {
@@ -549,6 +582,7 @@
         pedidosAbiertos = interruptorAbierto && !(cierreProgramado !== null && Date.now() >= cierreProgramado);
         mensajeCerrado = String(f.mensaje_cerrado || "").trim() || MENSAJE_CERRADO_DEFECTO;
         avisoGeneral = { activo: f.aviso_activo === true, texto: String(f.aviso_texto || "").trim() };
+        if (Array.isArray(f.productos_ocultos)) aplicarOcultos(f.productos_ocultos);
         aplicarEstadoPedidos();
       })
       .catch(function () { /* sin conexión con Supabase: la página sigue funcionando igual */ })

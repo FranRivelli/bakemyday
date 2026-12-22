@@ -29,12 +29,12 @@ body {
 code { background: var(--crema); padding: .1rem .35rem; border-radius: 4px; font-size: .9em; }
 
 label { display: block; font-weight: 500; margin: .8rem 0 .3rem; }
-input, textarea {
+input, textarea, select {
   width: 100%; font: inherit; color: var(--choco); background: #fff;
   border: 2px solid var(--kraft); border-radius: 10px; padding: .7rem .8rem; min-height: 48px;
 }
 textarea { resize: vertical; min-height: 96px; }
-input:focus-visible, textarea:focus-visible, .btn:focus-visible, .interruptor:focus-visible, .enlace:focus-visible {
+input:focus-visible, textarea:focus-visible, select:focus-visible, .btn:focus-visible, .interruptor:focus-visible, .enlace:focus-visible {
   outline: 3px solid var(--acebo); outline-offset: 2px;
 }
 
@@ -196,3 +196,13 @@ input[type="search"] { -webkit-appearance: none; appearance: none; }
 .aviso-cantidad { margin: .2rem 0 .8rem; padding: .7rem .8rem; border-radius: 10px; background: #fff4d6; border: 1px solid #e9cf86; }
 .aviso-cantidad p { margin: 0 0 .6rem; font-size: .92rem; color: var(--choco, #2b1b0f); }
 .aviso-cantidad .btn { width: 100%; }
+
+/* Dónde se retira (elección para el mensaje de "pedido listo") */
+.retiro-caja { margin-top: .7rem; }
+.retiro-caja label { margin: 0 0 .3rem; font-size: .9rem; }
+.retiro-caja select { margin-bottom: .1rem; }
+
+/* Lista de productos (mostrar / ocultar) */
+.productos-grupo { margin: 1rem 0 0; font-size: .85rem; font-weight: 600; color: var(--choco-suave); text-transform: uppercase; letter-spacing: .04em; }
+#lista-productos .casilla { margin-top: .5rem; }
+#lista-productos .casilla.oculto span { color: var(--choco-suave); text-decoration: line-through; }

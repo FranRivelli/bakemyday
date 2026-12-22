@@ -25,6 +25,8 @@
   var ajustes = null;          // { pedidos_abiertos, mensaje_cerrado, aviso_activo, aviso_texto, actualizado_en, actualizado_por }
   var sinCierre = false;       // true si la base todavía no tiene el cierre programado (falta correr supabase/cierre-programado.sql)
   var sinAviso = false;        // true si la base todavía no tiene las columnas del aviso (falta correr supabase/aviso-pagina.sql)
+  var sinOcultos = false;      // true si la base todavía no tiene la columna productos_ocultos (falta correr supabase/productos-ocultos.sql)
+  var productosSucio = false;  // true si hay tildes cambiadas en "Productos de la página" que todavía no se guardaron
   var cfg = null;              // configuración de la tarjeta de sellos (tabla fidelidad_config)
   var sinFidelidad = false;    // true si todavía no se corrió supabase/fidelidad.sql
   var sinPagos = false;        // true si la base todavía no tiene el estado de pago (falta volver a correr fidelidad.sql)
@@ -209,12 +211,27 @@
     return ((campoDetalle(detalle, "Nombre") || "") + " " + (campoDetalle(detalle, "Apellido") || "")).replace(/\s+/g, " ").trim();
   }
 
-  // Dónde se retira (para el mensaje de "pedido listo"). Si cambia la dirección, se cambia acá.
-  var RETIRO_DIRECCION = "Bv. San Juan 550";
-  var RETIRO_MAPS = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Bv. San Juan 550, Córdoba, Argentina");
+  // Dónde se puede retirar (para el mensaje de "pedido listo"). La primera es la que queda elegida al principio.
+  // Para agregar o cambiar una dirección, se edita esta lista.
+  function enlaceMapa(direccion) {
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(direccion + ", Córdoba, Argentina");
+  }
+  var RETIROS = [
+    { id: "san-juan", direccion: "Bv. San Juan 550" },
+    { id: "27-de-abril", direccion: "27 de Abril 359" }
+  ];
+  RETIROS.forEach(function (r) { r.mapa = enlaceMapa(r.direccion); });
+  var LS_RETIRO = "bmd.admin.retiro";   // el último lugar elegido queda como el de siempre en los pedidos siguientes
+  function retiroGuardado() {
+    var id = ""; try { id = localStorage.getItem(LS_RETIRO) || ""; } catch (e) { /* nada */ }
+    for (var i = 0; i < RETIROS.length; i++) if (RETIROS[i].id === id) return RETIROS[i];
+    return RETIROS[0];
+  }
+  function esEnvio(detalle) { return /^env/i.test(campoDetalle(detalle || "", "Entrega")); }
 
-  // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp.
-  function mensajeListo(p) {
+  // Mensaje de "pedido listo" para mandarle al cliente por WhatsApp. Si es para retirar, "retiro" es el lugar elegido.
+  function mensajeListo(p, retiro) {
+    retiro = retiro || RETIROS[0];
     var d = p.detalle || "";
     // Pedidos nuevos: se saluda solo por el nombre. Pedidos viejos (un solo campo "nombre y apellido"): se usa completo,
     // porque no se sabe en qué orden lo escribió.
@@ -237,8 +254,8 @@
       l.push("Coordinamos el envío por acá, así te lo llevamos sin problema.");
     } else {
       l.push("Ya podés pasar a retirarlo 😊");
-      l.push("📍 Retiro en " + RETIRO_DIRECCION);
-      l.push("🗺️ Cómo llegar: " + RETIRO_MAPS);
+      l.push("📍 Retiro en " + retiro.direccion);
+      l.push("🗺️ Cómo llegar: " + retiro.mapa);
     }
     if (fecha) l.push("🗓️ " + fecha);
     if (saldo === 0) {
@@ -391,12 +408,33 @@
 
     // "Pedido listo": abre WhatsApp con el cliente y un mensaje armado para avisarle que ya puede retirarlo / que lo coordinamos.
     var tel = campoDetalle(p.detalle, "Teléfono") || (p.perfiles && p.perfiles.whatsapp) || "";
-    var urlListo = enlaceWhatsApp(tel, mensajeListo(p));
+    // Si es para retirar, se elige en qué dirección; el link de WhatsApp se arma con la dirección elegida.
+    var selRetiro = null;
+    function retiroElegido() {
+      if (!selRetiro) return null;
+      for (var i = 0; i < RETIROS.length; i++) if (RETIROS[i].id === selRetiro.value) return RETIROS[i];
+      return RETIROS[0];
+    }
+    if (!esEnvio(p.detalle)) {
+      var cajaRetiro = el("div", "retiro-caja");
+      var labRetiro = el("label", "", "Retira en:");
+      labRetiro.htmlFor = "retiro-" + p.id;
+      selRetiro = el("select"); selRetiro.id = "retiro-" + p.id;
+      RETIROS.forEach(function (r) { var o = el("option", "", r.direccion); o.value = r.id; selRetiro.appendChild(o); });
+      selRetiro.value = retiroGuardado().id;
+      cajaRetiro.appendChild(labRetiro); cajaRetiro.appendChild(selRetiro);
+      c.appendChild(cajaRetiro);
+    }
+    var urlListo = enlaceWhatsApp(tel, mensajeListo(p, retiroElegido()));
     var claveAviso = "bmd.admin.listo." + p.codigo, yaAvisado = false;
     try { yaAvisado = !!localStorage.getItem(claveAviso); } catch (e) { /* nada */ }
     if (urlListo) {
       var bListo = el("a", "btn btn-wa", yaAvisado ? "✓ Avisado · avisar de nuevo" : "📲 Pedido listo · avisar por WhatsApp");
       bListo.href = urlListo; bListo.target = "_blank"; bListo.rel = "noopener noreferrer";
+      if (selRetiro) selRetiro.addEventListener("change", function () {
+        try { localStorage.setItem(LS_RETIRO, selRetiro.value); } catch (e) { /* nada */ }
+        bListo.href = enlaceWhatsApp(tel, mensajeListo(p, retiroElegido()));
+      });
       bListo.addEventListener("click", function () {
         try { localStorage.setItem(claveAviso, String(Date.now())); } catch (e) { /* nada */ }
         bListo.textContent = "✓ Avisado · avisar de nuevo";
@@ -720,6 +758,45 @@
     return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate()) + "T" + dos(d.getHours()) + ":" + dos(d.getMinutes());
   }
 
+  // Lista de productos con una tilde: tildado = se ve en la página; destildado = oculto.
+  function idsOcultos() {
+    return ajustes && Array.isArray(ajustes.productos_ocultos) ? ajustes.productos_ocultos : [];
+  }
+  function resumenProductos() {
+    var n = $("lista-productos").querySelectorAll("input:not(:checked)").length;
+    $("resumen-productos").textContent = n ? plural(n, "producto oculto", "productos ocultos") + " (cuando guardes, no se ven en la página)." : "Todos los productos se ven en la página.";
+  }
+  function pintarProductos() {
+    var lista = $("lista-productos");
+    $("btn-productos").disabled = sinOcultos;
+    if (sinOcultos) {
+      vaciar(lista); $("resumen-productos").textContent = "";
+      msg("estado-productos", "Falta un paso en Supabase: corré el archivo supabase/productos-ocultos.sql en el SQL Editor (está explicado en SUPABASE.md).", true);
+      return;
+    }
+    if (productosSucio) return;   // hay cambios sin guardar: no se pisan
+    var ocultos = idsOcultos();
+    vaciar(lista);
+    CATEGORIAS.forEach(function (cat) {
+      var items = PRODUCTOS.filter(function (pr) { return pr.categoria === cat.id; });
+      if (!items.length) return;
+      lista.appendChild(el("p", "productos-grupo", cat.nombre));
+      items.forEach(function (pr) {
+        var lab = el("label", "casilla" + (ocultos.indexOf(pr.id) !== -1 ? " oculto" : ""));
+        var inp = el("input"); inp.type = "checkbox"; inp.value = pr.id; inp.checked = ocultos.indexOf(pr.id) === -1;
+        inp.addEventListener("change", function () {
+          productosSucio = true;
+          lab.classList.toggle("oculto", !inp.checked);
+          msg("estado-productos", ""); resumenProductos();
+        });
+        lab.appendChild(inp);
+        lab.appendChild(el("span", "", pr.nombre + (pr.disponible === false ? " (agotado)" : "")));
+        lista.appendChild(lab);
+      });
+    });
+    resumenProductos();
+  }
+
   function pintarAjustes() {
     var abierto = ajustes.pedidos_abiertos && !cierrePasado();
     var sw = $("interruptor");
@@ -750,6 +827,7 @@
       $("aviso-activo").checked = !!ajustes.aviso_activo;
       $("aviso-contador").textContent = String(av.value.length);
     }
+    pintarProductos();
     $("ultima").textContent = ajustes.actualizado_en
       ? "Última modificación: " + textoFecha(ajustes.actualizado_en) + (ajustes.actualizado_por ? " · " + ajustes.actualizado_por : "")
       : "";
@@ -1040,6 +1118,22 @@
       .then(function () { btn.disabled = sinAviso; });
   });
 
+  $("btn-productos").addEventListener("click", function () {
+    var btn = $("btn-productos"), err = $("error-productos");
+    err.textContent = ""; msg("estado-productos", "");
+    var ocultos = [].slice.call($("lista-productos").querySelectorAll("input:not(:checked)")).map(function (i) { return i.value; });
+    btn.disabled = true; msg("estado-productos", "Guardando…");
+    guardarAjustes({ productos_ocultos: ocultos })
+      .then(function () {
+        productosSucio = false; pintarProductos();
+        msg("estado-productos", ocultos.length
+          ? "Listo: " + plural(ocultos.length, "producto oculto", "productos ocultos") + ". Los clientes lo ven en la próxima vez que abran o actualicen la página."
+          : "Listo: todos los productos se ven en la página.");
+      })
+      .catch(function (e) { msg("estado-productos", ""); aviso("error-productos", e); })
+      .then(function () { btn.disabled = sinOcultos; });
+  });
+
   $("btn-agregar-premio").addEventListener("click", function () {
     var f = filaPremio("", "");
     $("cfg-premios").appendChild(f);
@@ -1128,14 +1222,19 @@
   function cargarAjustesPanel() {
     var base = "/rest/v1/ajustes?select=pedidos_abiertos,mensaje_cerrado,";
     var fin = "actualizado_en,actualizado_por&id=eq.1";
-    sinCierre = false; sinAviso = false;
-    return obtener(base + "aviso_activo,aviso_texto,cierre_programado," + fin).catch(function (e) {
-      if (!(e && e.http === 400)) throw e;
-      sinCierre = true;
-      return obtener(base + "aviso_activo,aviso_texto," + fin).catch(function (e2) {
-        if (!(e2 && e2.http === 400)) throw e2;
-        sinAviso = true;
-        return obtener(base + fin);
+    sinCierre = false; sinAviso = false; sinOcultos = false;
+    // Si falta alguna columna nueva, la base contesta 400: se pide sin ella y se avisa qué SQL falta correr.
+    return obtener(base + "aviso_activo,aviso_texto,cierre_programado,productos_ocultos," + fin).catch(function (e0) {
+      if (!(e0 && e0.http === 400)) throw e0;
+      sinOcultos = true;
+      return obtener(base + "aviso_activo,aviso_texto,cierre_programado," + fin).catch(function (e) {
+        if (!(e && e.http === 400)) throw e;
+        sinCierre = true;
+        return obtener(base + "aviso_activo,aviso_texto," + fin).catch(function (e2) {
+          if (!(e2 && e2.http === 400)) throw e2;
+          sinAviso = true;
+          return obtener(base + fin);
+        });
       });
     });
   }

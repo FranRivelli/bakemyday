@@ -7,6 +7,7 @@ Página estática (HTML + CSS + JavaScript, sin frameworks ni build) para tomar 
 | Quiero… | Archivo | Qué cambiar |
 |---|---|---|
 | Cambiar un precio | `js/productos.js` | el número `precio` del producto (sin puntos: `18000`) |
+| Ocultar / mostrar un producto | panel `/admin` → Ajustes | lista "Productos de la página" (se activa una vez con `supabase/productos-ocultos.sql`) |
 | Marcar un producto agotado | `js/productos.js` | `disponible: true` → `disponible: false` |
 | Agregar / quitar un producto | `js/productos.js` | copiar o borrar un bloque `{ ... }` entero |
 | Abrir / cerrar los pedidos | panel `/admin` → Ajustes | interruptor y mensaje, sin tocar código (configuración inicial en `SUPABASE.md`) |

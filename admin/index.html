@@ -181,6 +181,16 @@
           <p class="estado" id="estado-aviso" role="status" aria-live="polite"></p>
         </div>
 
+        <div class="tarjeta" id="bloque-productos">
+          <h2>Productos de la página</h2>
+          <p class="ayuda">Destildá un producto para ocultarlo: desaparece de la página y nadie lo puede pedir. Volvé a tildarlo cuando quieras que se vea de nuevo. (Para dejarlo a la vista con el cartel "Agotado", se cambia en <code>js/productos.js</code>.)</p>
+          <div id="lista-productos"></div>
+          <p class="estado" id="resumen-productos"></p>
+          <p class="error" id="error-productos" role="alert"></p>
+          <button type="button" class="btn" id="btn-productos">Guardar productos</button>
+          <p class="estado" id="estado-productos" role="status" aria-live="polite"></p>
+        </div>
+
         <form class="tarjeta" id="form-fidelidad" novalidate>
           <h2>Tarjeta de sellos</h2>
           <p class="ayuda">Los cambios valen desde ahora: no modifican los sellos que ya tienen los clientes.</p>
@@ -244,6 +254,7 @@
   </main>
 
   <script src="/js/supabase-config.js"></script>
+  <script src="/js/productos.js"></script>
   <script src="/admin/admin.js"></script>
 </body>
 </html>
