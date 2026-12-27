@@ -1,0 +1,33 @@
+# Mantiene activo el proyecto de Supabase (plan gratis) mientras la página casi no recibe visitas,
+# por ejemplo en las vacaciones. Supabase pausa los proyectos que pasan 7 días con poca actividad.
+#
+# Una vez por día hace una consulta liviana de lectura a la tabla "ajustes", con la MISMA clave pública
+# que ya usa la página (se lee de js/supabase-config.js: no hay ningún secreto acá).
+# Si la consulta falla (por ejemplo, el proyecto ya está pausado), el workflow se marca en rojo y
+# GitHub avisa por mail al dueño del repositorio. Se puede borrar este archivo cuando ya no haga falta.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "17 12 * * *"   # todos los días, 12:17 UTC (9:17 en Argentina)
+  workflow_dispatch:         # también se puede correr a mano desde la pestaña Actions
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consulta liviana a la base
+        run: |
+          URL=$(grep -E '^\s*url:' js/supabase-config.js | grep -o 'https://[^"]*' | head -1)
+          KEY=$(grep -E '^\s*anonKey:' js/supabase-config.js | grep -o '"[^"]*"' | tr -d '"' | head -1)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "No encontré la URL o la clave en js/supabase-config.js"; exit 1; fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 30 \
+            "$URL/rest/v1/ajustes?select=pedidos_abiertos&id=eq.1" \
+            -H "apikey: $KEY" -H "Accept: application/json"
+          echo
+          echo "Listo: la base respondió."
